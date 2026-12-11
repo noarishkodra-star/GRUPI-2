@@ -1,132 +1,233 @@
-<?php // fillon kodi PHP
-if (session_status() === PHP_SESSION_NONE) { // nëse sesioni s'është nisur
-    session_start(); // nise sesionin
-} // mbyll kushtin
+
+<?php
+// Fillon kodi PHP
+
+// Kontrollon nëse sesioni nuk është ende aktiv
+if (session_status() === PHP_SESSION_NONE) {
+    session_start(); // Nis sesionin për përdoruesin
+}
+
 // Lidhja me databazën
-require_once "db.php"; // përfshin lidhjen $conn
+require_once "db.php"; // Përfshin skedarin që krijon lidhjen $conn
 
-$mesazhi = ""; // teksti i mesazhit, fillimisht bosh
-$klasaMesazhit = ""; // klasa CSS e mesazhit
+$mesazhi = ""; // Variabla ku ruhet mesazhi që do t'i shfaqet përdoruesit
+$klasaMesazhit = ""; // Variabla që përcakton stilin CSS të mesazhit
 
+// Kontrollon nëse përdoruesi vjen nga një regjistrim i suksesshëm
+if (isset($_GET["regjistrimi"]) && $_GET["regjistrimi"] === "sukses") {
+    $mesazhi = "Regjistrimi u krye me sukses! Tani mund të kyçesh."; // Mesazhi i suksesit
+    $klasaMesazhit = "success"; // Përdor klasën CSS për mesazhin e suksesit
+}
 
-if (isset($_GET["regjistrimi"]) && $_GET["regjistrimi"] === "sukses") { // a vjen përdoruesi nga regjistrimi i suksesshëm
-    $mesazhi = "Regjistrimi u krye me sukses! Tani mund të kyçesh."; // mesazhi i suksesit
-    $klasaMesazhit = "success"; // stili i gjelbër
-} // mbyll kushtin
+// Kontrollon nëse formulari është dërguar me metodën POST
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
+    // Merr username-in ose email-in dhe largon hapësirat në fillim dhe fund
+    $username = trim($_POST["username"] ?? "");
 
-// Përpunon formularin e dërguar
-if ($_SERVER["REQUEST_METHOD"] === "POST") { // a u dërgua formulari
-    $username = trim($_POST["username"] ?? ""); // username/email pa hapësira anash
-    $password = $_POST["password"] ?? ""; // fjalëkalimi siç është shkruar
+    // Merr fjalëkalimin e shkruar nga përdoruesi
+    $password = $_POST["password"] ?? "";
 
-    if ($username === "" || $password === "") { // a ka ndonjë fushë bosh
-        $mesazhi = "Plotëso username/email dhe fjalëkalimin."; // mesazh gabimi
-        $klasaMesazhit = "error"; // stili i gabimit
-    } else { // përndryshe kërko përdoruesin
-        // Kërkesë e sigurt: gjej 1 përdorues sipas username ose email
-        $stmt = $conn->prepare( // përgatit kërkesën SQL
+    // Kontrollon nëse ndonjëra nga fushat është bosh
+    if ($username === "" || $password === "") {
+
+        $mesazhi = "Plotëso username/email dhe fjalëkalimin."; // Mesazhi i gabimit
+        $klasaMesazhit = "error"; // Përdor klasën CSS për gabimet
+
+    } else {
+
+        // Përgatit një kërkesë SQL për të kërkuar përdoruesin
+        // Kërkimi bëhet sipas username-it ose email-it
+        $stmt = $conn->prepare(
             "SELECT id, emri, username, password, roli
              FROM users
              WHERE username = ? OR email = ?
-             LIMIT 1" // instruksion PHP
-        ); // mbyll bllokun
+             LIMIT 1"
+        );
 
-        if ($stmt) { // nëse kërkesa u përgatit
-            $stmt->bind_param("ss", $username, $username); // lidh vlerat me dy pikëpyetjet
-            $stmt->execute(); // ekzekuto kërkesën
-            $user = $stmt->get_result()->fetch_assoc(); // merr rreshtin e gjetur
+        // Kontrollon nëse kërkesa SQL është përgatitur me sukses
+        if ($stmt) {
 
-            // Kontrollo fjalëkalimin
-            if ($user && password_verify($password, $user["password"])) { // kontrollon kushtin
-                // ID e re sesioni për siguri
-                session_regenerate_id(true); // menaxhon sesionin e përdoruesit
-                $_SESSION["user_id"] = (int)$user["id"]; // ruaj ID-në në sesion
-                $_SESSION["emri"] = $user["emri"]; // ruaj emrin
-                $_SESSION["username"] = $user["username"]; // ruaj username-in
-                $_SESSION["roli"] = $user["roli"]; // ruaj rolin
+            // Lidh username-in me të dy parametrat e kërkesës SQL
+            $stmt->bind_param("ss", $username, $username);
 
-                $stmt->close(); // mbyll kërkesën
-                header("Location: dashboard.php"); // dërgo te paneli
-                exit; // ndalo skriptin
-            } // mbyll kontrollin e fjalëkalimit
+            // Ekzekuton kërkesën SQL
+            $stmt->execute();
 
-            $stmt->close(); // mbyll kërkesën
-        } // mbyll kushtin e kërkesës
+            // Merr rezultatin dhe e ruan përdoruesin në formë array
+            $user = $stmt->get_result()->fetch_assoc();
 
-        $mesazhi = "Të dhënat e kyçjes nuk janë të sakta."; // mesazh i njëjtë, që të mos zbulohet çka ishte gabim
-        $klasaMesazhit = "error"; // stili i gabimit
-    } // mbyll bllokun else
-} // mbyll përpunimin e formularit
-// mbaron PHP, fillon HTML
-?> <!-- tekst ose element i faqes -->
-<!DOCTYPE html> <!-- dokument HTML5 -->
-<html lang="sq"> <!-- gjuha shqipe -->
-<head> <!-- fillon koka -->
-    <meta charset="UTF-8"> <!-- mbështet shkronjat ë dhe ç -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- përshtatet në telefon -->
-    <title>Kyçu | Biblioteka Ime</title> <!-- titulli i skedës -->
-    <link rel="stylesheet" href="style.css"> <!-- stilet kryesore -->
-<link rel="preconnect" href="https://fonts.googleapis.com"> <!-- lidhje më e shpejtë me Google Fonts -->
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet"> <!-- fontet DM Sans dhe Playfair -->
-<link rel="stylesheet" href="theme.css?v=1"> <!-- ngjyrat dhe tema -->
-</head> <!-- mbaron koka -->
-<body class="auth-page"> <!-- fillon trupi i faqes -->
-<header class="main-nav auth-nav"> <!-- shiriti i sipërm -->
-    <a href="index.php" class="brand-mark"> <!-- logoja të çon në ballinë -->
-        <img src="images/logo.png" alt="Logo e Bibliotekës Ime"> <!-- fotografia e logos -->
-        <span>Biblioteka <b>Ime</b></span> <!-- emri i bibliotekës -->
-    </a> <!-- mbyll linkun e logos -->
-    <nav class="auth-nav-links"> <!-- menyja -->
-        <a href="index.php">Ballina</a> <!-- linku i ballinës -->
-        <a href="register.php" class="auth-nav-cta">Regjistrohu</a> <!-- butoni i regjistrimit -->
-    </nav> <!-- mbyll menynë -->
-</header> <!-- mbyll shiritin -->
+            // Kontrollon nëse përdoruesi ekziston dhe fjalëkalimi është i saktë
+            if ($user && password_verify($password, $user["password"])) {
 
-<main class="auth-layout"> <!-- përmbajtja me dy kolona -->
-    <section class="auth-intro"> <!-- kolona e majtë -->
-        <span class="section-kicker">BIBLIOTEKA IME · MIRË SE U KTHEVE</span> <!-- teksti i vogël lart -->
-        <h1>Vazhdo aty<br>ku <em>e le.</em></h1> <!-- titulli kryesor -->
-        <p>Kyçu në llogarinë tënde për të eksploruar librat, për të menaxhuar huazimet dhe për të vazhduar udhëtimin tënd me dije.</p> <!-- përshkrimi -->
-        <div class="auth-note"><span>✦</span> Një vend për histori të reja, ide të mëdha dhe zbulime të përditshme.</div> <!-- shënim motivues -->
-        <div class="auth-decoration">READ<br>EXPLORE<br>GROW</div> <!-- dekorim -->
-    </section> <!-- mbyll kolonën e majtë -->
+                // Gjeneron ID të re të sesionit për siguri
+                session_regenerate_id(true);
 
-    <section class="auth-form-wrap"> <!-- kolona e djathtë -->
-        <form class="auth-form-card" method="POST" action="login.php"> <!-- formulari dërgohet me POST -->
-            <div class="auth-form-heading"> <!-- koka e formularit -->
-                <span class="auth-icon">✦</span> <!-- ikona -->
-                <div class="section-kicker">HYR NË HAPËSIRËN TËNDE</div> <!-- nëntitulli -->
-                <h2>Mirë se u ktheve</h2> <!-- titulli -->
-                <p>Shkruaj të dhënat e llogarisë për të vazhduar.</p> <!-- udhëzimi -->
-            </div> <!-- mbyll kokën -->
+                // Ruajnë të dhënat e përdoruesit në sesion
+                $_SESSION["user_id"] = (int)$user["id"]; // Ruhet ID-ja e përdoruesit
+                $_SESSION["emri"] = $user["emri"]; // Ruhet emri i përdoruesit
+                $_SESSION["username"] = $user["username"]; // Ruhet username-i
+                $_SESSION["roli"] = $user["roli"]; // Ruhet roli i përdoruesit
 
-            <?php if ($mesazhi !== ""): ?> <!-- shfaq mesazhin vetëm nëse ekziston -->
-                <div class="auth-alert <?= htmlspecialchars($klasaMesazhit, ENT_QUOTES, 'UTF-8') ?>"> <!-- kutia me ngjyrë sipas llojit -->
-                    <?= htmlspecialchars($mesazhi, ENT_QUOTES, 'UTF-8') ?> <!-- teksti i pastruar nga XSS -->
-                </div> <!-- mbyll kutinë -->
-            <?php endif; ?> <!-- mbyll kushtin -->
+                $stmt->close(); // Mbyll kërkesën SQL
 
-            <div class="auth-field"> <!-- fusha e parë -->
-                <label for="username">Username ose email</label> <!-- etiketa e username -->
-                <!-- Fusha e username: e mban vlerën e shkruar dhe është e detyrueshme -->
+                // Ridrejton përdoruesin në panelin kryesor
+                header("Location: dashboard.php");
+
+                exit; // Ndalon ekzekutimin e mëtejshëm të kodit
+            }
+
+            $stmt->close(); // Mbyll kërkesën SQL pas kontrollit
+        }
+
+        // Shfaq mesazh të përgjithshëm nëse të dhënat nuk janë të sakta
+        $mesazhi = "Të dhënat e kyçjes nuk janë të sakta.";
+        $klasaMesazhit = "error"; // Përdor stilin CSS për gabimet
+    }
+}
+?>
+
+<!DOCTYPE html>
+<!-- Përcakton se dokumenti përdor HTML5 -->
+<html lang="sq">
+<!-- Përcakton gjuhën shqipe për faqen -->
+
+<head>
+    <!-- Fillon pjesa e konfigurimit të faqes -->
+    <meta charset="UTF-8"> <!-- Mundëson përdorimin e shkronjave ë dhe ç -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- Përshtat faqen me ekranet e telefonave -->
+    <title>Kyçu | Biblioteka Ime</title> <!-- Titulli që shfaqet në skedën e shfletuesit -->
+
+    <link rel="stylesheet" href="style.css"> <!-- Lidh faqen me skedarin kryesor CSS -->
+
+    <link rel="preconnect" href="https://fonts.googleapis.com"> <!-- Përshpejton lidhjen me Google Fonts -->
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet"> <!-- Importon fontet DM Sans dhe Playfair Display -->
+
+    <link rel="stylesheet" href="theme.css?v=1"> <!-- Lidh skedarin që përmban ngjyrat dhe temën e faqes -->
+</head>
+
+<body class="auth-page">
+<!-- Fillon pjesa vizuale e faqes -->
+
+<header class="main-nav auth-nav">
+    <!-- Shiriti i sipërm i navigimit -->
+
+    <a href="index.php" class="brand-mark">
+        <!-- Logoja dhe emri i bibliotekës, që të çojnë te ballina -->
+
+        <img src="images/logo.png" alt="Logo e Bibliotekës Ime"> <!-- Shfaq fotografinë e logos -->
+
+        <span>Biblioteka <b>Ime</b></span> <!-- Shfaq emrin e bibliotekës -->
+    </a>
+
+    <nav class="auth-nav-links">
+        <!-- Menyja e navigimit -->
+
+        <a href="index.php">Ballina</a> <!-- Linku që hap faqen kryesore -->
+
+        <a href="register.php" class="auth-nav-cta">Regjistrohu</a> <!-- Linku për krijimin e llogarisë -->
+    </nav>
+</header>
+
+<main class="auth-layout">
+    <!-- Përmbajtja kryesore e faqes, e organizuar në dy kolona -->
+
+    <section class="auth-intro">
+        <!-- Kolona e majtë me përshkrimin e bibliotekës -->
+
+        <span class="section-kicker">BIBLIOTEKA IME · MIRË SE U KTHEVE</span> <!-- Teksti i vogël mbi titull -->
+
+        <h1>Vazhdo aty<br>ku <em>e le.</em></h1> <!-- Titulli kryesor i faqes -->
+
+        <p>Kyçu në llogarinë tënde për të eksploruar librat, për të menaxhuar huazimet dhe për të vazhduar udhëtimin tënd me dije.</p> <!-- Përshkrimi i faqes -->
+
+        <div class="auth-note">
+            <span>✦</span> Një vend për histori të reja, ide të mëdha dhe zbulime të përditshme.
+        </div> <!-- Shënim motivues për përdoruesin -->
+
+        <div class="auth-decoration">READ<br>EXPLORE<br>GROW</div> <!-- Tekst dekorues në anën e majtë -->
+    </section>
+
+    <section class="auth-form-wrap">
+        <!-- Kolona e djathtë ku vendoset formulari i kyçjes -->
+
+        <form class="auth-form-card" method="POST" action="login.php">
+            <!-- Formulari dërgon të dhënat me metodën POST në login.php -->
+
+            <div class="auth-form-heading">
+                <!-- Pjesa e sipërme e formularit -->
+
+                <span class="auth-icon">✦</span> <!-- Ikona dekoruese -->
+
+                <div class="section-kicker">HYR NË HAPËSIRËN TËNDE</div> <!-- Teksti i vogël mbi titull -->
+
+                <h2>Mirë se u ktheve</h2> <!-- Titulli i formularit -->
+
+                <p>Shkruaj të dhënat e llogarisë për të vazhduar.</p> <!-- Udhëzimi për përdoruesin -->
+            </div>
+
+            <?php if ($mesazhi !== ""): ?>
+                <!-- Kontrollon nëse ekziston një mesazh për t'u shfaqur -->
+
+                <div class="auth-alert <?= htmlspecialchars($klasaMesazhit, ENT_QUOTES, 'UTF-8') ?>">
+                    <!-- Shfaq kutinë e mesazhit me klasën përkatëse CSS -->
+
+                    <?= htmlspecialchars($mesazhi, ENT_QUOTES, 'UTF-8') ?>
+                    <!-- Shfaq mesazhin duke mbrojtur përmbajtjen nga XSS -->
+                </div>
+            <?php endif; ?>
+            <!-- Përfundon kushtin për shfaqjen e mesazhit -->
+
+            <div class="auth-field">
+                <!-- Fusha për username ose email -->
+
+                <label for="username">Username ose email</label> <!-- Etiketa e fushës -->
+
+                <!-- Input për username ose email -->
                 <input type="text" id="username" name="username"
                        placeholder="Shkruaj username ose email"
                        value="<?= htmlspecialchars($_POST["username"] ?? "", ENT_QUOTES, 'UTF-8') ?>"
-                       autocomplete="username" required> <!-- tekst ose element i faqes -->
-            </div> <!-- mbyll fushën -->
-            <div class="auth-field"> <!-- fusha e dytë -->
-                <label for="password">Fjalëkalimi</label> <!-- etiketa e fjalëkalimit -->
-                <!-- Fusha e fjalëkalimit: teksti fshihet dhe është i detyrueshëm -->
+                       autocomplete="username" required>
+                <!-- Ruhet vlera e shkruar më parë dhe fusha është e detyrueshme -->
+            </div>
+
+            <div class="auth-field">
+                <!-- Fusha për fjalëkalimin -->
+
+                <label for="password">Fjalëkalimi</label> <!-- Etiketa e fushës -->
+
+                <!-- Input për fjalëkalimin -->
                 <input type="password" id="password" name="password"
                        placeholder="Shkruaj fjalëkalimin"
-                       autocomplete="current-password" required> <!-- tekst ose element i faqes -->
-            </div> <!-- mbyll fushën -->
-            <button type="submit" class="auth-submit">Kyçu në llogari <span>→</span></button> <!-- butoni i kyçjes -->
-            <p class="auth-switch">Nuk ke ende llogari? <a href="register.php">Regjistrohu këtu</a></p> <!-- link për regjistrim -->
-        </form> <!-- mbyll formularin -->
-    </section> <!-- mbyll kolonën -->
-</main> <!-- mbyll përmbajtjen -->
-<footer class="auth-footer">© <?= date("Y") ?> Biblioteka Ime · Të gjitha të drejtat e rezervuara</footer> <!-- fundi i faqes me vitin aktual -->
-</body> <!-- mbaron trupi -->
-</html> <!-- mbaron dokumenti -->
+                       autocomplete="current-password" required>
+                <!-- Fjalëkalimi shfaqet i fshehur dhe fusha është e detyrueshme -->
+            </div>
+
+            <button type="submit" class="auth-submit">
+                Kyçu në llogari <span>→</span>
+            </button>
+            <!-- Butoni që dërgon formularin për kontroll -->
+
+            <p class="auth-switch">
+                Nuk ke ende llogari? <a href="register.php">Regjistrohu këtu</a>
+            </p>
+            <!-- Linku që e dërgon përdoruesin te regjistrimi -->
+
+        </form>
+    </section>
+</main>
+
+<footer class="auth-footer">
+    <!-- Pjesa e poshtme e faqes -->
+
+    © <?= date("Y") ?> Biblioteka Ime · Të gjitha të drejtat e rezervuara
+    <!-- Shfaq vitin aktual automatikisht dhe emrin e bibliotekës -->
+</footer>
+
+</body>
+<!-- Përfundon trupi i faqes -->
+
+</html>
+<!-- Përfundon dokumenti HTML -->
+
