@@ -1,238 +1,166 @@
+<?php // fillon kodi PHP
+if (session_status() === PHP_SESSION_NONE) { // menaxhon sesionin e përdoruesit
+    session_start(); // menaxhon sesionin e përdoruesit
+} // mbyll bllokun
+// Lidhja me databazën
+require_once "db.php"; // përfshin skedarin e nevojshëm
 
-<?php
-// Kontrollon nëse sesioni është aktiv; nëse jo, e nis atë.
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+// Pa kyçje -> kthehu te login
+if (!isset($_SESSION["user_id"])) { // kontrollon kushtin
+    header("Location: login.php"); // ridrejton te faqja tjetër
+    exit; // ndalon skriptin
+} // mbyll bllokun
 
-// Përfshin lidhjen me databazën.
-require_once "db.php";
+$user_id = (int) $_SESSION["user_id"]; // vendos vlerën e user_id
+// Merr emrin dhe rolin e përdoruesit
+$stmt = $conn->prepare("SELECT emri, roli FROM users WHERE id = ?"); // përgatit kërkesën SQL
+$stmt->bind_param("i", $user_id); // lidh vlerat me kërkesën
+$stmt->execute(); // ekzekuton kërkesën
+$rezultati = $stmt->get_result(); // vendos vlerën e rezultati
+$perdoruesi = $rezultati->fetch_assoc(); // lexon rreshtin nga rezultati
+$stmt->close(); // mbyll kërkesën
 
-// Kontrollon nëse përdoruesi është i kyçur.
-// Nëse nuk është, e ridrejton te faqja e kyçjes.
-if (!isset($_SESSION["user_id"])) {
-    header("Location: login.php");
-    exit;
-}
+if (!$perdoruesi) { // kontrollon kushtin
+    // Mbyll sesionin
+    session_destroy(); // menaxhon sesionin e përdoruesit
+    header("Location: login.php"); // ridrejton te faqja tjetër
+    exit; // ndalon skriptin
+} // mbyll bllokun
 
-// Merr ID-në e përdoruesit nga sesioni.
-$user_id = (int) $_SESSION["user_id"];
+$emri = $perdoruesi["emri"] ?? "Përdorues"; // vendos vlerën e emri
+$roli = strtolower(trim($perdoruesi["roli"] ?? "")); // vendos vlerën e roli
 
-// Përgatit kërkesën SQL për të marrë emrin dhe rolin e përdoruesit.
-$stmt = $conn->prepare("SELECT emri, roli FROM users WHERE id = ?");
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
+if (in_array($roli, ["administrator", "admin"], true)) { // kontrollon kushtin
+    $roli = "administrator"; // vendos vlerën e roli
+} elseif (in_array($roli, ["punetor", "punetor/e", "punëtor/e", "puntor/e"], true)) { // kontrollon kushtin tjetër
+    $roli = "punetor/e"; // vendos vlerën e roli
+} else { // rasti përndryshe
+    $roli = "nxenes/e"; // vendos vlerën e roli
+} // mbyll bllokun
 
-// Ekzekuton kërkesën dhe merr të dhënat e përdoruesit.
-$rezultati = $stmt->get_result();
-$perdoruesi = $rezultati->fetch_assoc();
-$stmt->close();
+if (empty($perdoruesi["roli"]) || strtolower(trim($perdoruesi["roli"])) === "pa rol") { // kontrollon kushtin
+    $ndrysho = $conn->prepare("UPDATE users SET roli = ? WHERE id = ?"); // përgatit kërkesën SQL
+    $roliRi = "nxenes/e"; // vendos vlerën e roliRi
+    $ndrysho->bind_param("si", $roliRi, $user_id); // lidh vlerat me kërkesën
+    $ndrysho->execute(); // ekzekuton kërkesën
+    $ndrysho->close(); // mbyll kërkesën
+} // mbyll bllokun
 
-// Nëse përdoruesi nuk ekziston në databazë,
-// shkatërron sesionin dhe e ridrejton te kyçja.
-if (!$perdoruesi) {
-    session_destroy();
-    header("Location: login.php");
-    exit;
-}
+$_SESSION["emri"] = $emri; // vendos vlerën e _SESSION
+$_SESSION["roli"] = $roli; // vendos vlerën e _SESSION
 
-// Merr emrin e përdoruesit. Nëse mungon, vendos tekstin "Përdorues".
-$emri = $perdoruesi["emri"] ?? "Përdorues";
+$eshteAdmin = ($roli === "administrator"); // vendos vlerën e eshteAdmin
+$roliShfaq = $eshteAdmin ? "Administrator" : (($roli === "punetor/e") ? "Punëtor" : "Nxënës"); // vendos vlerën e roliShfaq
+$shkronja = function_exists("mb_substr") ? mb_strtoupper(mb_substr(trim($emri), 0, 1, "UTF-8"), "UTF-8") : strtoupper(substr(trim($emri), 0, 1)); // vendos vlerën e shkronja
+?> <!-- tekst ose element i faqes -->
+<!DOCTYPE html> <!-- dokument HTML5 -->
+<html lang="sq"> <!-- tekst ose element i faqes -->
+<head> <!-- koka e dokumentit -->
+    <meta charset="UTF-8"> <!-- të dhëna për shfletuesin -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- të dhëna për shfletuesin -->
+    <title>Paneli | Biblioteka Ime</title> <!-- titulli i skedës -->
+    <link rel="stylesheet" href="style.css"> <!-- lidh stilet ose fontet -->
+<link rel="preconnect" href="https://fonts.googleapis.com"> <!-- lidh stilet ose fontet -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet"> <!-- lidh stilet ose fontet -->
+<link rel="stylesheet" href="theme.css?v=1"> <!-- lidh stilet ose fontet -->
+</head> <!-- mbyll elementin head -->
+<body class="dashboard-page"> <!-- trupi i faqes -->
+<header class="main-nav dashboard-nav"> <!-- koka e dokumentit -->
+    <a href="index.php" class="brand-mark"> <!-- link -->
+        <img src="images/logo.png" alt="Logo e Bibliotekës Ime"> <!-- fotografi -->
+        <span>Biblioteka <b>Ime</b></span> <!-- tekst i veçuar -->
+    </a> <!-- mbyll elementin a -->
+    <nav class="dashboard-nav-links"> <!-- menyja -->
+        <a href="index.php">Ballina</a> <!-- link -->
+        <a href="dashboard.php" class="active">Paneli</a> <!-- link -->
+        <a href="logout.php" class="dashboard-logout">Dil nga llogaria ↗</a> <!-- link -->
+    </nav> <!-- mbyll elementin nav -->
+</header> <!-- mbyll elementin header -->
 
-// Merr rolin, heq hapësirat dhe e kthen në shkronja të vogla.
-$roli = strtolower(trim($perdoruesi["roli"] ?? ""));
+<main class="dashboard-main"> <!-- përmbajtja kryesore -->
+    <section class="dashboard-welcome"> <!-- seksion i faqes -->
+        <div class="dashboard-welcome-copy"> <!-- kuti përmbajtjeje -->
+            <span class="section-kicker">HAPËSIRA JOTE · BIBLIOTEKA IME</span> <!-- tekst i veçuar -->
+            <h1>Përshëndetje,<br><em><?= htmlspecialchars($emri, ENT_QUOTES, 'UTF-8') ?>.</em></h1> <!-- titull -->
+            <p>Mirë se erdhe në hapësirën tënde të bibliotekës. Gjithçka që të duhet, në një vend.</p> <!-- paragraf -->
+            <span class="dashboard-role"><i></i><?= htmlspecialchars($roliShfaq, ENT_QUOTES, 'UTF-8') ?></span> <!-- tekst i veçuar -->
+        </div> <!-- mbyll elementin div -->
+        <div class="dashboard-profile-art"> <!-- kuti përmbajtjeje -->
+            <div class="dashboard-avatar"><?= htmlspecialchars($shkronja, ENT_QUOTES, 'UTF-8') ?></div> <!-- kuti përmbajtjeje -->
+            <span class="dashboard-art-label">LEXO · MËSO · ZBULO</span> <!-- tekst i veçuar -->
+            <div class="dashboard-art-book">B.</div> <!-- kuti përmbajtjeje -->
+        </div> <!-- mbyll elementin div -->
+    </section> <!-- mbyll elementin section -->
 
-// Kontrollon dhe standardizon rolin e përdoruesit.
-if (in_array($roli, ["administrator", "admin"], true)) {
-    $roli = "administrator";
-} elseif (in_array($roli, ["punetor", "punetor/e", "punëtor/e", "puntor/e"], true)) {
-    $roli = "punetor/e";
-} else {
-    // Nëse roli nuk përputhet me rolet e tjera, caktohet nxënës.
-    $roli = "nxenes/e";
-}
+    <div class="dashboard-section-head"> <!-- kuti përmbajtjeje -->
+        <div> <!-- kuti përmbajtjeje -->
+            <span class="section-kicker"><?= $eshteAdmin ? "MENAXHIMI" : "ZBULO BIBLIOTEKËN" ?></span> <!-- tekst i veçuar -->
+            <h2><?= $eshteAdmin ? "Qendra e menaxhimit" : "Shërbimet e tua" ?></h2> <!-- titull -->
+        </div> <!-- mbyll elementin div -->
+        <span class="dashboard-section-caption"><?= $eshteAdmin ? "Kontrollo aktivitetin e bibliotekës" : "Vazhdo udhëtimin tënd me libra" ?></span> <!-- tekst i veçuar -->
+    </div> <!-- mbyll elementin div -->
 
-// Nëse përdoruesi nuk ka rol ose ka rolin "pa rol",
-// përditësohet roli i tij në databazë si nxënës.
-if (empty($perdoruesi["roli"]) || strtolower(trim($perdoruesi["roli"])) === "pa rol") {
-    $ndrysho = $conn->prepare("UPDATE users SET roli = ? WHERE id = ?");
-    $roliRi = "nxenes/e";
-    $ndrysho->bind_param("si", $roliRi, $user_id);
-    $ndrysho->execute();
-    $ndrysho->close();
-}
-
-// Ruajnë emrin dhe rolin e përdoruesit në sesion.
-$_SESSION["emri"] = $emri;
-$_SESSION["roli"] = $roli;
-
-// Kontrollon nëse përdoruesi është administrator.
-$eshteAdmin = ($roli === "administrator");
-
-// Përcakton emrin e rolit që do të shfaqet në faqe.
-$roliShfaq = $eshteAdmin ? "Administrator" : (($roli === "punetor/e") ? "Punëtor" : "Nxënës");
-
-// Merr shkronjën e parë të emrit për ta përdorur si fotografi profili.
-$shkronja = function_exists("mb_substr") ? mb_strtoupper(mb_substr(trim($emri), 0, 1, "UTF-8"), "UTF-8") : strtoupper(substr(trim($emri), 0, 1));
-?>
-
-<!DOCTYPE html>
-<html lang="sq">
-<head>
-    <!-- Përcakton kodimin dhe përshtatjen e faqes për pajisje të ndryshme. -->
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <!-- Titulli që shfaqet në shfletues. -->
-    <title>Paneli | Biblioteka Ime</title>
-
-    <!-- Lidhja me fajllat CSS për dizajnin e faqes. -->
-    <link rel="stylesheet" href="style.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="theme.css?v=1">
-</head>
-
-<!-- Trupi kryesor i faqes së panelit. -->
-<body class="dashboard-page">
-
-<!-- Header: pjesa e sipërme me logon dhe menynë e navigimit. -->
-<header class="main-nav dashboard-nav">
-
-    <!-- Logoja dhe emri i bibliotekës. -->
-    <a href="index.php" class="brand-mark">
-        <img src="images/logo.png" alt="Logo e Bibliotekës Ime">
-        <span>Biblioteka <b>Ime</b></span>
-    </a>
-
-    <!-- Menyja për lëvizjen nëpër faqet e sistemit. -->
-    <nav class="dashboard-nav-links">
-        <a href="index.php">Ballina</a>
-        <a href="dashboard.php" class="active">Paneli</a>
-
-        <!-- Butoni për të dalë nga llogaria. -->
-        <a href="logout.php" class="dashboard-logout">Dil nga llogaria ↗</a>
-    </nav>
-</header>
-
-<!-- Pjesa kryesore e panelit të përdoruesit. -->
-<main class="dashboard-main">
-
-    <!-- Seksioni i mirëseardhjes me emrin dhe rolin e përdoruesit. -->
-    <section class="dashboard-welcome">
-        <div class="dashboard-welcome-copy">
-
-            <span class="section-kicker">HAPËSIRA JOTE · BIBLIOTEKA IME</span>
-
-            <!-- Shfaq emrin e përdoruesit në mënyrë të sigurt. -->
-            <h1>Përshëndetje,<br><em><?= htmlspecialchars($emri, ENT_QUOTES, 'UTF-8') ?>.</em></h1>
-
-            <p>Mirë se erdhe në hapësirën tënde të bibliotekës. Gjithçka që të duhet, në një vend.</p>
-
-            <!-- Shfaq rolin e përdoruesit. -->
-            <span class="dashboard-role"><i></i><?= htmlspecialchars($roliShfaq, ENT_QUOTES, 'UTF-8') ?></span>
-        </div>
-
-        <!-- Pjesa grafike e profilit me shkronjën e parë të emrit. -->
-        <div class="dashboard-profile-art">
-            <div class="dashboard-avatar"><?= htmlspecialchars($shkronja, ENT_QUOTES, 'UTF-8') ?></div>
-            <span class="dashboard-art-label">LEXO · MËSO · ZBULO</span>
-            <div class="dashboard-art-book">B.</div>
-        </div>
-    </section>
-
-    <!-- Titulli i seksionit ndryshon sipas rolit të përdoruesit. -->
-    <div class="dashboard-section-head">
-        <div>
-            <span class="section-kicker"><?= $eshteAdmin ? "MENAXHIMI" : "ZBULO BIBLIOTEKËN" ?></span>
-            <h2><?= $eshteAdmin ? "Qendra e menaxhimit" : "Shërbimet e tua" ?></h2>
-        </div>
-
-        <!-- Shfaq një përshkrim të ndryshëm për administratorin dhe nxënësin. -->
-        <span class="dashboard-section-caption"><?= $eshteAdmin ? "Kontrollo aktivitetin e bibliotekës" : "Vazhdo udhëtimin tënd me libra" ?></span>
-    </div>
-
-    <!-- Rrjeti ku shfaqen kartelat me shërbimet e bibliotekës. -->
-    <section class="dashboard-grid">
-
-        <!-- Nëse përdoruesi është administrator, shfaqen shërbimet e menaxhimit. -->
-        <?php if ($eshteAdmin): ?>
-
-            <!-- Kartela për menaxhimin e huazimeve. -->
-            <article class="dashboard-card">
-                <div class="dashboard-card-top"><span class="dashboard-card-icon">↗</span><span class="dashboard-card-number">01</span></div>
-                <h3>Menaxho huazimet</h3>
-                <p>Shiko kërkesat për kthimin e librave dhe konfirmo kthimet.</p>
-                <a href="menaxhohuazimet.php">Hap menaxhimin <span>→</span></a>
-            </article>
-
-            <!-- Kartela për shtimin, ndryshimin dhe largimin e librave. -->
-            <article class="dashboard-card">
-                <div class="dashboard-card-top"><span class="dashboard-card-icon">▤</span><span class="dashboard-card-number">02</span></div>
-                <h3>Menaxho librat</h3>
-                <p>Shto, ndrysho dhe largo libra nga koleksioni i bibliotekës.</p>
-                <a href="book.php">Hap katalogun <span>→</span></a>
-            </article>
-
-            <!-- Kartela për menaxhimin e përdoruesve. -->
-            <article class="dashboard-card">
-                <div class="dashboard-card-top"><span class="dashboard-card-icon">♙</span><span class="dashboard-card-number">03</span></div>
-                <h3>Menaxho përdoruesit</h3>
-                <p>Shiko llogaritë dhe menaxho anëtarët e bibliotekës.</p>
-                <a href="users.php">Shiko përdoruesit <span>→</span></a>
-            </article>
-
-            <!-- Kartela për shikimin e të gjitha huazimeve. -->
-            <article class="dashboard-card">
-                <div class="dashboard-card-top"><span class="dashboard-card-icon">▣</span><span class="dashboard-card-number">04</span></div>
-                <h3>Huazimet</h3>
-                <p>Kontrollo rezervimet dhe huazimet e regjistruara.</p>
-                <a href="huazimet.php">Shiko huazimet <span>→</span></a>
-            </article>
-
-            <!-- Kartela për hapjen e profilit personal. -->
-            <article class="dashboard-card">
-                <div class="dashboard-card-top"><span class="dashboard-card-icon">◎</span><span class="dashboard-card-number">05</span></div>
-                <h3>Profili im</h3>
-                <p>Shiko të dhënat e llogarisë tënde personale.</p>
-                <a href="profile.php">Hap profilin <span>→</span></a>
-            </article>
-
-        <!-- Nëse përdoruesi nuk është administrator, shfaqen shërbimet e nxënësit ose punëtorit. -->
-        <?php else: ?>
-
-            <!-- Kartela për eksplorimin dhe rezervimin e librave. -->
-            <article class="dashboard-card dashboard-card-featured">
-                <div class="dashboard-card-top"><span class="dashboard-card-icon">▤</span><span class="dashboard-card-number">01</span></div>
-                <h3>Eksploro librat</h3>
-                <p>Shfleto koleksionin e bibliotekës dhe rezervo librin që dëshiron të lexosh.</p>
-                <a href="explorimilibrat.php">Hap katalogun <span>→</span></a>
-            </article>
-
-            <!-- Kartela për kontrollimin e huazimeve personale. -->
-            <article class="dashboard-card">
-                <div class="dashboard-card-top"><span class="dashboard-card-icon">▣</span><span class="dashboard-card-number">02</span></div>
-                <h3>Huazimet e mia</h3>
-                <p>Kontrollo librat që ke rezervuar ose huazuar.</p>
-                <a href="huazimet.php">Shiko huazimet <span>→</span></a>
-            </article>
-
-            <!-- Kartela për hapjen e profilit personal. -->
-            <article class="dashboard-card">
-                <div class="dashboard-card-top"><span class="dashboard-card-icon">◎</span><span class="dashboard-card-number">03</span></div>
-                <h3>Profili im</h3>
-                <p>Shiko të dhënat e llogarisë tënde personale.</p>
-                <a href="profile.php">Hap profilin <span>→</span></a>
-            </article>
-
-        <?php endif; ?>
-    </section>
-</main>
-
-<!-- Footer: shfaq të drejtat e autorit dhe vitin aktual. -->
-<footer class="auth-footer dashboard-footer">
-    © <?= date("Y") ?> Biblioteka Ime · Të gjitha të drejtat e rezervuara
-</footer>
-
-</body>
-</html>
+    <section class="dashboard-grid"> <!-- seksion i faqes -->
+        <?php if ($eshteAdmin): ?> <!-- fillon kodi PHP -->
+            <article class="dashboard-card"> <!-- kartë përmbajtjeje -->
+                <div class="dashboard-card-top"><span class="dashboard-card-icon">↗</span><span class="dashboard-card-number">01</span></div> <!-- kuti përmbajtjeje -->
+                <h3>Menaxho huazimet</h3> <!-- titull -->
+                <p>Shiko kërkesat për kthimin e librave dhe konfirmo kthimet.</p> <!-- paragraf -->
+                <a href="menaxhohuazimet.php">Hap menaxhimin <span>→</span></a> <!-- link -->
+            </article> <!-- mbyll elementin article -->
+            <article class="dashboard-card"> <!-- kartë përmbajtjeje -->
+                <div class="dashboard-card-top"><span class="dashboard-card-icon">▤</span><span class="dashboard-card-number">02</span></div> <!-- kuti përmbajtjeje -->
+                <h3>Menaxho librat</h3> <!-- titull -->
+                <p>Shto, ndrysho dhe largo libra nga koleksioni i bibliotekës.</p> <!-- paragraf -->
+                <a href="book.php">Hap katalogun <span>→</span></a> <!-- link -->
+            </article> <!-- mbyll elementin article -->
+            <article class="dashboard-card"> <!-- kartë përmbajtjeje -->
+                <div class="dashboard-card-top"><span class="dashboard-card-icon">♙</span><span class="dashboard-card-number">03</span></div> <!-- kuti përmbajtjeje -->
+                <h3>Menaxho përdoruesit</h3> <!-- titull -->
+                <p>Shiko llogaritë dhe menaxho anëtarët e bibliotekës.</p> <!-- paragraf -->
+                <a href="users.php">Shiko përdoruesit <span>→</span></a> <!-- link -->
+            </article> <!-- mbyll elementin article -->
+            <article class="dashboard-card"> <!-- kartë përmbajtjeje -->
+                <div class="dashboard-card-top"><span class="dashboard-card-icon">▣</span><span class="dashboard-card-number">04</span></div> <!-- kuti përmbajtjeje -->
+                <h3>Huazimet</h3> <!-- titull -->
+                <p>Kontrollo rezervimet dhe huazimet e regjistruara.</p> <!-- paragraf -->
+                <a href="huazimet.php">Shiko huazimet <span>→</span></a> <!-- link -->
+            </article> <!-- mbyll elementin article -->
+            <article class="dashboard-card"> <!-- kartë përmbajtjeje -->
+                <div class="dashboard-card-top"><span class="dashboard-card-icon">◎</span><span class="dashboard-card-number">05</span></div> <!-- kuti përmbajtjeje -->
+                <h3>Profili im</h3> <!-- titull -->
+                <p>Shiko të dhënat e llogarisë tënde personale.</p> <!-- paragraf -->
+                <a href="profile.php">Hap profilin <span>→</span></a> <!-- link -->
+            </article> <!-- mbyll elementin article -->
+        <?php else: ?> <!-- fillon kodi PHP -->
+            <?php if ($roli === "punetor/e"): // punëtori ka qasje te menaxhimi i librave ?>
+            <article class="dashboard-card"> <!-- kartë përmbajtjeje -->
+                <h3>Menaxho librat</h3> <!-- titull -->
+                <p>Shto dhe ndrysho librat e koleksionit.</p> <!-- paragraf -->
+                <a href="book.php">Hap katalogun <span>→</span></a> <!-- link -->
+            </article> <!-- mbyll elementin article -->
+            <?php endif; ?> <!-- fillon kodi PHP -->
+            <article class="dashboard-card dashboard-card-featured"> <!-- kartë përmbajtjeje -->
+                <div class="dashboard-card-top"><span class="dashboard-card-icon">▤</span><span class="dashboard-card-number">01</span></div> <!-- kuti përmbajtjeje -->
+                <h3>Eksploro librat</h3> <!-- titull -->
+                <p>Shfleto koleksionin e bibliotekës dhe rezervo librin që dëshiron të lexosh.</p> <!-- paragraf -->
+                <a href="explorimilibrat.php">Hap katalogun <span>→</span></a> <!-- link -->
+            </article> <!-- mbyll elementin article -->
+            <article class="dashboard-card"> <!-- kartë përmbajtjeje -->
+                <div class="dashboard-card-top"><span class="dashboard-card-icon">▣</span><span class="dashboard-card-number">02</span></div> <!-- kuti përmbajtjeje -->
+                <h3>Huazimet e mia</h3> <!-- titull -->
+                <p>Kontrollo librat që ke rezervuar ose huazuar.</p> <!-- paragraf -->
+                <a href="huazimet.php">Shiko huazimet <span>→</span></a> <!-- link -->
+            </article> <!-- mbyll elementin article -->
+            <article class="dashboard-card"> <!-- kartë përmbajtjeje -->
+                <div class="dashboard-card-top"><span class="dashboard-card-icon">◎</span><span class="dashboard-card-number">03</span></div> <!-- kuti përmbajtjeje -->
+                <h3>Profili im</h3> <!-- titull -->
+                <p>Shiko të dhënat e llogarisë tënde personale.</p> <!-- paragraf -->
+                <a href="profile.php">Hap profilin <span>→</span></a> <!-- link -->
+            </article> <!-- mbyll elementin article -->
+        <?php endif; ?> <!-- fillon kodi PHP -->
+    </section> <!-- mbyll elementin section -->
+</main> <!-- mbyll elementin main -->
+<footer class="auth-footer dashboard-footer">© <?= date("Y") ?> Biblioteka Ime · Të gjitha të drejtat e rezervuara</footer> <!-- fundi i faqes -->
+</body> <!-- mbyll elementin body -->
+</html> <!-- mbyll elementin html -->
