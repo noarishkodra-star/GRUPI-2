@@ -1,18 +1,19 @@
-
 <?php
+// Kontrollon nëse sesioni është aktiv; nëse jo, e nis atë.
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// Lidh këtë faqe me databazën përmes skedarit db.php.
 require_once "db.php";
 
-/* KONTROLLO KYÇJEN */
+/* KONTROLLO KYÇJEN: vetëm përdoruesit e kyçur mund ta hapin këtë faqe. */
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
     exit;
 }
 
-/* MERR PËRDORUESIN */
+/* MERR PËRDORUESIN: merret ID-ja nga sesioni dhe kërkohet roli i tij në databazë. */
 $user_id = (int)$_SESSION["user_id"];
 
 $stmt = $conn->prepare("SELECT emri, roli FROM users WHERE id = ?");
@@ -30,7 +31,7 @@ if (!$perdoruesi) {
 $emri = $perdoruesi["emri"] ?? "Përdorues";
 $roli = mb_strtolower(trim($perdoruesi["roli"] ?? ""), "UTF-8");
 
-/* KONTROLLI I ROLEVE */
+/* KONTROLLI I ROLEVE: përcaktohet nëse përdoruesi është administrator apo punëtor. */
 $eshteAdmin = in_array($roli, [
     "administrator",
     "admin"
@@ -53,19 +54,19 @@ if (!$eshteAdmin && !$eshtePunetor) {
 $mesazhi = "";
 $llojiMesazhit = "success";
 
-/* SIGURO DOSJEN UPLOADS */
+/* SIGURO DOSJEN UPLOADS: krijohet dosja ku ruhen kopertinat, nëse ende nuk ekziston. */
 $dosja = __DIR__ . "/uploads/kopertina/";
 
 if (!is_dir($dosja)) {
     mkdir($dosja, 0755, true);
 }
 
-/* SIGURIA E TEKSTIT */
+/* SIGURIA E TEKSTIT: funksioni h() i pastron tekstet para se të shfaqen në HTML. */
 function h($v) {
     return htmlspecialchars((string)$v, ENT_QUOTES, "UTF-8");
 }
 
-/* SHTO LIBËR */
+/* SHTO LIBËR: përpunon formularin, kontrollon të dhënat dhe ruan librin e ri. */
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto"])) {
 
     $titulli = trim($_POST["titulli"] ?? "");
@@ -95,11 +96,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto"])) {
                 $llojiMesazhit = "error";
                 $ngarkimiOK = false;
             } else {
+                        // Merr skedarin e përkohshëm dhe kontrollon nëse është vërtet imazh.
                 $tmp = $_FILES["kopertina"]["tmp_name"];
                 $info = getimagesize($tmp);
 
                 $mime = $info["mime"] ?? "";
 
+                // Lejohen vetëm këto formate imazhesh.
                 $lejohen = [
                     "image/jpeg" => "jpg",
                     "image/png" => "png",
@@ -117,6 +120,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto"])) {
                     $ngarkimiOK = false;
 
                 } else {
+                    // Gjeneron emër unik që të mos mbishkruhen kopertinat e tjera.
                     $emriSkedarit = "libri_" .
                         bin2hex(random_bytes(8)) . "." .
                         $lejohen[$mime];
@@ -133,6 +137,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto"])) {
         }
 
         if ($ngarkimiOK) {
+            // Ruajtja e të dhënave të librit në tabelën books.
             $stmt = $conn->prepare(
                 "INSERT INTO books
                 (titulli, autori, kategoria, sasia, kopertina)
@@ -165,7 +170,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto"])) {
     }
 }
 
-/* NDRYSHO LIBËR */
+/* NDRYSHO LIBËR: merr të dhënat e ndryshuara dhe përditëson librin sipas ID-së. */
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ndrysho"])) {
 
     $id = (int)($_POST["id"] ?? 0);
@@ -184,6 +189,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ndrysho"])) {
         $mesazhi = "Të dhënat e librit nuk janë të sakta.";
         $llojiMesazhit = "error";
     } else {
+        // Përditëson titullin, autorin, kategorinë dhe sasinë e librit.
         $stmt = $conn->prepare(
             "UPDATE books
              SET titulli = ?, autori = ?, kategoria = ?, sasia = ?
@@ -210,7 +216,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ndrysho"])) {
     }
 }
 
-/* FSHI LIBËR - VETËM ADMINISTRATORI */
+/* FSHI LIBËR - VETËM ADMINISTRATORI: kontrollon lejet, huazimet aktive dhe pastaj e fshin librin. */
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["fshij"])) {
 
     if (!$eshteAdmin) {
@@ -231,6 +237,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["fshij"])) {
         $stmt->close();
 
         if ($libri) {
+            // Kontrollon nëse libri ka huazime që ende nuk janë kthyer.
             $stmt = $conn->prepare(
                 "SELECT COUNT(*) AS total
                  FROM borrowings
@@ -250,6 +257,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["fshij"])) {
                 $mesazhi = "Ky libër ka huazime aktive dhe nuk mund të fshihet.";
                 $llojiMesazhit = "error";
             } else {
+                // Nëse nuk ka huazime aktive, fshihet regjistrimi i librit.
                 $stmt = $conn->prepare(
                     "DELETE FROM books WHERE id = ?"
                 );
@@ -281,12 +289,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["fshij"])) {
 }
 
 
-/* SHTO KOLEKSIONIN FILLESTAR - ekzekutohet vetëm për titujt që mungojnë */
+/* SHTO KOLEKSIONIN FILLESTAR: shton librat që mungojnë dhe nuk krijon kopje të dyfishta. */
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto_koleksion"])) {
     if (!$eshteAdmin) {
         http_response_code(403);
         exit("Vetëm administratori mund të shtojë koleksionin fillestar.");
     }
+    // Lista fillestare e librave: çdo rresht përmban titullin, autorin, kategorinë, sasinë dhe kopertinën.
     $koleksioni = [
         ["Kronikë në gur","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_01.svg"],
         ["Prilli i thyer","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_02.svg"],
@@ -352,6 +361,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto_koleksion"])) {
     try {
         $kontrollo = $conn->prepare("SELECT id FROM books WHERE titulli = ? LIMIT 1");
         $shto = $conn->prepare("INSERT INTO books (titulli, autori, kategoria, sasia, kopertina) VALUES (?, ?, ?, ?, ?)");
+        // Kontrollon secilin titull dhe e shton vetëm nëse nuk gjendet në databazë.
         foreach ($koleksioni as $item) {
             [$titulliSeed,$autoriSeed,$kategoriSeed,$sasiaSeed,$coverSeed] = $item;
             $kontrollo->bind_param("s", $titulliSeed);
@@ -361,6 +371,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto_koleksion"])) {
                 if ($shto->execute()) $shtuar++;
             }
         }
+        // Plotëson kopertinat për librat ekzistues kur fusha e kopertinës është bosh ose ka URL të vjetër.
         $ndrysho = $conn->prepare("UPDATE books SET kopertina = ? WHERE titulli = ? AND (kopertina IS NULL OR kopertina = '' OR kopertina LIKE 'https://covers.openlibrary.org/%')");
         foreach ($koleksioni as $item) {
             $ndrysho->bind_param("ss", $item[4], $item[0]);
@@ -376,7 +387,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto_koleksion"])) {
     }
 }
 
-/* KËRKIMI */
+/* KËRKIMI: kërkon libra sipas titullit, autorit ose kategorisë. */
 $kerko = trim($_GET["kerko"] ?? "");
 
 if ($kerko !== "") {
@@ -413,6 +424,7 @@ $librat = $stmt->get_result();
 <title>Menaxho librat | Biblioteka Ime</title>
 
 <style>
+/* CSS: rregullat e paraqitjes për faqen, formularët, kartelat dhe butonat. */
 * {
     margin: 0;
     padding: 0;
@@ -694,7 +706,7 @@ nav a:hover {
     }
 }
 
-/* Biblioteka Ime — pamje e unifikuar */
+/* Pamja përfundimtare: këto rregulla mbishkruajnë disa stile më sipër për dizajn të unifikuar. */
 body{font-family:Inter,'DM Sans',Arial,sans-serif!important;background:#f5f3ed!important;color:#172235!important;line-height:1.6}
 header{background:rgba(21,28,44,.98)!important;border:0!important;border-bottom:1px solid rgba(201,180,122,.35)!important;padding:14px clamp(20px,6vw,90px)!important;min-height:82px;box-shadow:0 8px 28px rgba(0,0,0,.12)}
 .logo{color:#c9b47a!important;font-size:15px!important;letter-spacing:.14em}
@@ -735,6 +747,7 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
 
 <body>
 
+<!-- HEADER: logoja e bibliotekës dhe lidhjet kryesore të navigimit. -->
 <header>
     <div class="logo">📚 Biblioteka <span>Ime</span></div>
 
@@ -745,6 +758,7 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
     </nav>
 </header>
 
+<!-- MAIN: përmbajtja kryesore e faqes së menaxhimit të librave. -->
 <main class="container">
 
     <div class="heading">
@@ -764,7 +778,7 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
         </div>
     <?php endif; ?>
 
-    <!-- SHTO LIBËR -->
+    <!-- Formulari për shtimin e një libri të ri në databazë. -->
     <section class="panel">
         <h2>➕ Shto libër të ri</h2>
 
@@ -815,7 +829,7 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
     </section>
     <?php endif; ?>
 
-    <!-- LISTA E LIBRAVE -->
+    <!-- Lista e librave: këtu shfaqen rezultatet e kërkimit ose të gjithë librat. -->
     <section class="panel">
         <h2>📖 Librat e bibliotekës</h2>
 
@@ -841,6 +855,7 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
 
                         <div class="cover">
                             <?php
+                            // Kontrollon rrugën e kopertinës dhe nëse ajo është URL apo skedar lokal.
                             $kop = trim($libri["kopertina"] ?? "");
                             $kopPath = __DIR__ . "/" . $kop;
                             $kopEshteUrl = filter_var($kop, FILTER_VALIDATE_URL) && in_array(parse_url($kop, PHP_URL_SCHEME), ["http", "https"], true);
@@ -928,7 +943,7 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
 
 </main>
 
-<!-- MODALI PËR NDRYSHIM -->
+<!-- MODALI: dritarja që hapet kur përdoruesi dëshiron të ndryshojë një libër. -->
 <div id="editModal" style="
     display:none;
     position:fixed;
@@ -986,6 +1001,8 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
 </div>
 
 <script>
+// JAVASCRIPT: funksionet që kontrollojnë hapjen dhe mbylljen e dritares së ndryshimit.
+// Mbush fushat e formularit me të dhënat e librit të zgjedhur dhe e hap modalin.
 function hapNdryshimin(id, titulli, autori, kategoria, sasia) {
     document.getElementById("edit_id").value = id;
     document.getElementById("edit_titulli").value = titulli;
@@ -996,10 +1013,12 @@ function hapNdryshimin(id, titulli, autori, kategoria, sasia) {
     document.getElementById("editModal").style.display = "block";
 }
 
+// E fsheh dritaren e ndryshimit.
 function mbyllNdryshimin() {
     document.getElementById("editModal").style.display = "none";
 }
 
+// Nëse klikohet jashtë kutisë së modalit, dritarja mbyllet.
 window.addEventListener("click", function(event) {
     const modal = document.getElementById("editModal");
 
@@ -1009,6 +1028,7 @@ window.addEventListener("click", function(event) {
 });
 </script>
 
+<!-- Burimi i kopertinave dhe skedari JavaScript që i plotëson ato. -->
 <p style="text-align:center;font-size:12px">Kopertinat: <a href="https://openlibrary.org">Open Library</a></p>
 <script src="covers.js?v=1"></script>
 </body>
