@@ -13,7 +13,7 @@ if (!isset($_SESSION["user_id"])) {
 
 $roli = strtolower(trim($_SESSION["roli"] ?? ""));
 
-if ($roli !== "administrator") {
+if (!in_array($roli, ["administrator", "admin"], true)) {
     die("Nuk ke leje për këtë faqe.");
 }
 
@@ -142,158 +142,16 @@ if (!$result) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Menaxhimi i huazimeve</title>
-
-<style>
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-}
-
-body {
-    font-family: Arial, sans-serif;
-    background: #f3f6fb;
-    color: #102442;
-}
-
-header {
-    background: #102442;
-    color: white;
-    padding: 20px 6%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 15px;
-}
-
-header a {
-    color: white;
-    text-decoration: none;
-    font-weight: bold;
-}
-
-.container {
-    width: 94%;
-    max-width: 1250px;
-    margin: 35px auto;
-}
-
-h1 {
-    margin-bottom: 10px;
-}
-
-.pershkrimi {
-    color: #64748b;
-    margin-bottom: 25px;
-}
-
-.mesazhi {
-    padding: 15px;
-    border-radius: 9px;
-    margin-bottom: 20px;
-    font-weight: bold;
-}
-
-.sukses {
-    background: #d1fae5;
-    color: #065f46;
-}
-
-.gabim {
-    background: #fee2e2;
-    color: #991b1b;
-}
-
-.tabela {
-    background: white;
-    border-radius: 13px;
-    overflow-x: auto;
-    box-shadow: 0 4px 15px rgba(0,0,0,.06);
-}
-
-table {
-    width: 100%;
-    border-collapse: collapse;
-    min-width: 900px;
-}
-
-th, td {
-    padding: 15px;
-    text-align: left;
-    border-bottom: 1px solid #e5eaf1;
-}
-
-th {
-    background: #102442;
-    color: white;
-}
-
-tr:hover td {
-    background: #f8fafc;
-}
-
-.statusi {
-    display: inline-block;
-    padding: 7px 11px;
-    border-radius: 20px;
-    font-size: 12px;
-    font-weight: bold;
-}
-
-.huazuar {
-    background: #fef3c7;
-    color: #92400e;
-}
-
-.rezervuar {
-    background: #dbeafe;
-    color: #1d4ed8;
-}
-
-.kerkese_kthimi {
-    background: #ede9fe;
-    color: #6d28d9;
-}
-
-.kthyer {
-    background: #d1fae5;
-    color: #065f46;
-}
-
-.btn {
-    border: none;
-    background: #d8b66a;
-    color: #102442;
-    padding: 10px 13px;
-    border-radius: 7px;
-    font-weight: bold;
-    cursor: pointer;
-}
-
-.btn:hover {
-    background: #c5a04e;
-}
-
-.pritje {
-    color: #6d28d9;
-    font-weight: bold;
-}
-
-.bosh {
-    background: white;
-    padding: 35px;
-    border-radius: 12px;
-    text-align: center;
-}
-</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css?v=1">
 </head>
 
-<body>
+<body class="loans-admin">
 
-<header>
-    <strong>📚 Biblioteka Ime — Administratori</strong>
-    <a href="dashboard.php">Kthehu te paneli</a>
+<header class="app-header">
+    <a class="app-brand" href="dashboard.php"><b>B</b> BIBLIOTEKA IME</a>
+    <nav><span>Administratori</span><a href="dashboard.php">Paneli</a><a href="explorimilibrat.php">Librat</a><a href="logout.php">Dil</a></nav>
 </header>
 
 <div class="container">
@@ -409,4 +267,3 @@ tr:hover td {
 
 </body>
 </html>
-
