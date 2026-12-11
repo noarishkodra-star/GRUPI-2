@@ -1,91 +1,73 @@
+
 -- =========================================================
 -- SQL DUMP I BIBLIOTEKES
--- Ky skedar krijon strukturën e databazës dhe shton përdoruesit.
+-- Krijimi i tabelave dhe shtimi i perdoruesve.
 -- =========================================================
 
--- Vendos mënyrën e punës së SQL për ruajtjen e vlerave AUTO_INCREMENT.
+-- Konfigurimi fillestar i SQL-se
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 
--- Fillon një transaksion: ndryshimet ekzekutohen si një grup.
+-- Fillimi i transaksionit
 START TRANSACTION;
 
--- Vendos zonën kohore të databazës në UTC.
+-- Vendosja e zones kohore UTC
 SET time_zone = "+00:00";
 
-
--- Ruajnë përkohësisht konfigurimin aktual të karaktereve.
--- Këto vlera rikthehen në fund të skedarit.
+-- Ruajtja e konfigurimit aktual te karaktereve
  /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
  /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
  /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
 
--- Përdor UTF-8 me mbështetje për karaktere të veçanta, si ë dhe ç.
+-- Aktivizimi i kodimit UTF-8
  /*!40101 SET NAMES utf8mb4 */;
 
 
--- ---------------------------------------------------------
--- ZGJEDHJA E DATABAZËS
--- ---------------------------------------------------------
-
--- Emri i databazës ku ruhen të dhënat e bibliotekës: bibloteka.
--- Ky dump supozon se databaza është krijuar paraprakisht.
--- ---------------------------------------------------------
-
-
 -- =========================================================
--- TABELA: books
--- Ruhet informata për librat që gjenden në bibliotekë.
+-- KRIJIMI I TABELËS books
 -- =========================================================
 
 CREATE TABLE `books` (
-  `id` int(11) NOT NULL,                  -- ID unike e çdo libri.
-  `titulli` varchar(150) NOT NULL,        -- Titulli i librit (maksimum 150 karaktere).
-  `autori` varchar(100) NOT NULL,         -- Emri i autorit.
-  `kategoria` varchar(100) DEFAULT NULL,  -- Kategoria e librit; mund të jetë bosh.
-  `sasia` int(11) NOT NULL DEFAULT 1      -- Numri i kopjeve; parazgjedhja është 1.
+  `id` int(11) NOT NULL,                  -- ID unike e librit.
+  `titulli` varchar(150) NOT NULL,        -- Titulli i librit.
+  `autori` varchar(100) NOT NULL,         -- Autori i librit.
+  `kategoria` varchar(100) DEFAULT NULL,  -- Kategoria e librit.
+  `sasia` int(11) NOT NULL DEFAULT 1      -- Numri i kopjeve.
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
--- InnoDB mundëson përdorimin e çelësave të huaj (FOREIGN KEY).
--- utf8mb4 ruan edhe karakteret shqipe dhe simbolet.
-
 
 -- =========================================================
--- TABELA: borrowings
--- Ruhet informacioni për huazimet e librave.
+-- KRIJIMI I TABELËS borrowings
 -- =========================================================
 
 CREATE TABLE `borrowings` (
   `id` int(11) NOT NULL,                         -- ID unike e huazimit.
-  `user_id` int(11) NOT NULL,                    -- ID e përdoruesit që e huazon librin.
-  `book_id` int(11) NOT NULL,                    -- ID e librit që është huazuar.
-  `data_huazimit` date NOT NULL,                 -- Data kur është huazuar libri.
-  `data_kthimit` date DEFAULT NULL,              -- Data e kthimit; NULL nëse ende nuk është kthyer.
+  `user_id` int(11) NOT NULL,                    -- ID e perdoruesit.
+  `book_id` int(11) NOT NULL,                    -- ID e librit.
+  `data_huazimit` date NOT NULL,                 -- Data e huazimit.
+  `data_kthimit` date DEFAULT NULL,              -- Data e kthimit.
   `statusi` enum('huazuar','kthyer') NOT NULL
-      DEFAULT 'huazuar'                          -- Statusi i huazimit: huazuar ose kthyer.
+      DEFAULT 'huazuar'                          -- Statusi i huazimit.
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-
 -- =========================================================
--- TABELA: users
--- Ruhet informacioni për përdoruesit e sistemit.
+-- KRIJIMI I TABELËS users
 -- =========================================================
 
 CREATE TABLE `users` (
-  `id` int(11) NOT NULL,                         -- ID unike e përdoruesit.
-  `emri` varchar(100) NOT NULL,                  -- Emri i plotë i përdoruesit.
-  `username` varchar(50) NOT NULL,               -- Emri i përdoruesit për kyçje.
-  `email` varchar(100) NOT NULL,                -- Adresa elektronike.
-  `password` varchar(255) NOT NULL,              -- Fjalëkalimi i ruajtur si hash, jo tekst i zakonshëm.
+  `id` int(11) NOT NULL,                         -- ID unike e perdoruesit.
+  `emri` varchar(100) NOT NULL,                  -- Emri i perdoruesit.
+  `username` varchar(50) NOT NULL,               -- Emri per kyçje.
+  `email` varchar(100) NOT NULL,                 -- Email i perdoruesit.
+  `password` varchar(255) NOT NULL,              -- Fjalekalimi i ruajtur si hash.
   `roli` enum('nxenes','punetor','administrator')
-      NOT NULL DEFAULT 'nxenes'                  -- Roli që përcakton lejet e përdoruesit.
+      NOT NULL DEFAULT 'nxenes'                  -- Roli i perdoruesit.
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 
--- ---------------------------------------------------------
--- TË DHËNAT FILLESTARE PËR TABELËN users
--- ---------------------------------------------------------
+-- =========================================================
+-- SHTIMI I PËRDORUESVE FILLESTARË
+-- =========================================================
 
--- Shton katër përdorues në tabelën users.
--- Vlerat e password janë hash-e të fjalëkalimeve.
+-- Regjistrimi i kater perdoruesve ne databaze
 INSERT INTO `users` (`id`, `emri`, `username`, `email`, `password`, `roli`) VALUES
 (1, 'Erdrin Ajvazi', 'Dini', 'erdrinajvazi@gmail.com', '$2y$10$PsaJZHGDvcIAlhE3N8ADlefrBCaiBLERNgRxOC.VpJ/uSmfhghXSO', 'administrator'),
 (2, 'fiolon', 'fiolon', 'fiolon026@gmail.com', '$2y$10$6k/X1LCxbFLnR/aMPC5nSu.6X.wFvgpKkdJLePvo1Phtv0LZr6QUW', 'administrator'),
@@ -94,25 +76,20 @@ INSERT INTO `users` (`id`, `emri`, `username`, `email`, `password`, `roli`) VALU
 
 
 -- =========================================================
--- INDEKSET DHE ÇELËSAT PRIMARË
+-- CAKTIMI I ÇELËSAVE PRIMARË DHE INDEKSEVE
 -- =========================================================
 
--- Tabela books: id bëhet çelës primar.
--- Çelësi primar identifikon në mënyrë unike çdo libër.
+-- Caktimi i ID-se si celes primar per librat
 ALTER TABLE `books`
   ADD PRIMARY KEY (`id`);
 
--- Tabela borrowings:
--- id është çelës primar, ndërsa user_id dhe book_id marrin indekse
--- për t'i shpejtuar kërkimet dhe lidhjet me tabelat përkatëse.
+-- Caktimi i ID-se si celes primar dhe indekseve per huazimet
 ALTER TABLE `borrowings`
   ADD PRIMARY KEY (`id`),
   ADD KEY `user_id` (`user_id`),
   ADD KEY `book_id` (`book_id`);
 
--- Tabela users:
--- id është çelës primar.
--- username dhe email janë unikë, pra nuk mund të përsëriten.
+-- Caktimi i celesit primar dhe vlerave unike per perdoruesit
 ALTER TABLE `users`
   ADD PRIMARY KEY (`id`),
   ADD UNIQUE KEY `username` (`username`),
@@ -120,45 +97,43 @@ ALTER TABLE `users`
 
 
 -- =========================================================
--- AUTO_INCREMENT
--- Bën që ID-ja të rritet automatikisht kur shtohet një rresht i ri.
+-- AKTIVIZIMI I AUTO_INCREMENT
 -- =========================================================
 
--- ID e librit fillon automatikisht nga vlera e radhës.
+-- ID e librave rritet automatikisht
 ALTER TABLE `books`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
--- ID e huazimit rritet automatikisht.
+-- ID e huazimeve rritet automatikisht
 ALTER TABLE `borrowings`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
 
--- ID e përdoruesit rritet automatikisht; përdoruesi i ardhshëm merr ID 5.
+-- ID e perdoruesve rritet automatikisht duke filluar nga 5
 ALTER TABLE `users`
   MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 
 -- =========================================================
--- FOREIGN KEY (ÇELËSAT E HUAJ)
--- Këto lidhje sigurojnë që huazimi t'i referohet përdoruesit
--- dhe librit që ekzistojnë në databazë.
+-- LIDHJA E TABELAVE ME FOREIGN KEY
 -- =========================================================
 
 ALTER TABLE `borrowings`
-  -- user_id lidhet me id në tabelën users.
+  -- Lidhja e huazimit me perdoruesin
   ADD CONSTRAINT `borrowings_ibfk_1`
       FOREIGN KEY (`user_id`) REFERENCES `users` (`id`),
 
-  -- book_id lidhet me id në tabelën books.
+  -- Lidhja e huazimit me librin
   ADD CONSTRAINT `borrowings_ibfk_2`
       FOREIGN KEY (`book_id`) REFERENCES `books` (`id`);
 
 
--- Përfundon transaksionin dhe i konfirmon ndryshimet.
+-- Konfirmimi i ndryshimeve ne databaze
 COMMIT;
 
 
--- Rikthen konfigurimin e mëparshëm të karaktereve.
+-- Rikthimi i konfigurimit te meparshem te karaktereve
  /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
  /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
  /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+
 
