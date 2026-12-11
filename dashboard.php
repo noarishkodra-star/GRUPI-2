@@ -102,6 +102,11 @@ $shkronja = function_exists("mb_substr") ? mb_strtoupper(mb_substr(trim($emri), 
 
     <section class="dashboard-grid"> <!-- seksion i faqes -->
         <?php if ($eshteAdmin): ?> <!-- fillon kodi PHP -->
+            <article class="dashboard-card"> <!-- pamja e librave si te nxënësi -->
+                <h3>Eksploro librat</h3>
+                <p>Shiko katalogun ashtu siç e shohin nxënësit.</p>
+                <a href="explorimilibrat.php">Hap katalogun <span>→</span></a>
+            </article>
             <article class="dashboard-card"> <!-- kartë përmbajtjeje -->
                 <div class="dashboard-card-top"><span class="dashboard-card-icon">↗</span><span class="dashboard-card-number">01</span></div> <!-- kuti përmbajtjeje -->
                 <h3>Menaxho huazimet</h3> <!-- titull -->
