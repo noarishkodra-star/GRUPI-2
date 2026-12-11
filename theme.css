@@ -1,37 +1,340 @@
-/* Tema e përbashkët - ndrysho ngjyrat vetëm këtu */
-:root{--ink:#172235;--navy:#151c2c;--teal:#1fa8a8;--sand:#c9b47a;--paper:#f5f3ed;--line:#e5e2d9;--muted:#77808c}
-body,body:not(.library-home),input,button,select,textarea{font-family:'DM Sans',Arial,sans-serif!important}
-h1,h2,h3{font-family:'Playfair Display',Georgia,serif!important}
-body{background-color:var(--paper)!important}
-header,footer,body:not(.library-home) header{background:var(--navy)!important}
-.app-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:15px;padding:18px 6%}
-.app-header a,.app-header span{color:#f4f1e9;text-decoration:none;font-size:14px}
-.app-header nav{display:flex;gap:22px;flex-wrap:wrap;align-items:center}
-.app-header nav a:hover,.app-header span{color:var(--sand)}
-.app-header .app-brand{color:var(--sand);font-weight:700;letter-spacing:.14em}
-.app-brand b{display:inline-grid;place-items:center;width:36px;height:36px;border:1px solid var(--sand);border-radius:50%;margin-right:8px}
-.loans-page,.loans-admin{margin:0;color:var(--ink);line-height:1.6}
-.loans-page *,.loans-admin *{box-sizing:border-box}
-.loans-page .container,.loans-admin .container{width:92%;max-width:1200px;margin:35px auto}
-.loans-page h1,.loans-page h2,.loans-admin h1{font-weight:500;margin:0 0 6px}
-.titulli p,.pershkrimi,.detajet{color:var(--muted)}
-.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:22px;margin-top:25px}
-.karta,.bosh,.tabela{background:#fff;border:1px solid var(--line);border-radius:4px;box-shadow:0 12px 35px rgba(20,31,45,.06)}
-.karta,.bosh{padding:24px}.bosh{text-align:center}
-.ikona{font-size:28px}.detajet{font-size:14px;margin-bottom:14px}
-.tabela{overflow-x:auto}
-.loans-admin table{width:100%;min-width:900px;border-collapse:collapse}
-.loans-admin th,.loans-admin td{padding:14px;text-align:left;border-bottom:1px solid var(--line)}
-.loans-admin th{background:var(--navy);color:var(--sand)}
-.statusi{display:inline-block;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700;margin-bottom:12px}
-.status-rezervuar,.rezervuar{background:#e3f3f2;color:#116a6e}
-.status-huazuar,.huazuar{background:#f6ecd0;color:#7a5b12}
-.status-kerkese_kthimi,.kerkese_kthimi{background:#ece7f3;color:#5c4b70}
-.status-kthyer,.kthyer{background:#e2efe5;color:#2f6141}
-.mesazhi{padding:14px 18px;border-radius:4px;margin:18px 0}
-.sukses{background:#e2efe5;color:#2f6141}.gabim{background:#fff0ee;color:#9c3933}
-.butoni-kthimit,.loans-admin .btn,.butoni-panelit{display:inline-block;border:0;border-radius:3px;padding:12px 18px;background:var(--teal);color:#102331;font-weight:700;text-decoration:none;cursor:pointer}
-.butoni-kthimit{width:100%}
-.loans-page button:disabled{background:#e5e7eb!important;color:#666!important;cursor:not-allowed;transform:none!important}
-.loans-page footer{text-align:center;color:#c7cbd0;padding:28px;font-size:13px}
-.cover img,.libri img{object-fit:contain}
+/* =========================================
+   TEMA E PËRBASHKËT
+   Ngjyrat kryesore të faqes përcaktohen këtu.
+   Për t'i ndryshuar në të gjithë faqen,
+   mjafton të ndryshohen vlerat e këtyre variablave.
+========================================= */
+:root {
+    --ink: #172235;    /* Ngjyra kryesore e tekstit */
+    --navy: #151c2c;   /* Ngjyra e kaltër e errët */
+    --teal: #1fa8a8;   /* Ngjyra bruz për butonat */
+    --sand: #c9b47a;   /* Ngjyra bezhë për detaje */
+    --paper: #f5f3ed;  /* Ngjyra e sfondit */
+    --line: #e5e2d9;   /* Ngjyra e vijave ndarëse */
+    --muted: #77808c;  /* Ngjyra e tekstit dytësor */
+}
+
+/* Përcakton fontin e tekstit për faqet dhe elementet e formularëve.
+   !important siguron që ky font të ketë përparësi ndaj stileve të tjera. */
+body,
+body:not(.library-home),
+input,
+button,
+select,
+textarea {
+    font-family: 'DM Sans', Arial, sans-serif !important;
+}
+
+/* Përcakton fontin për titujt kryesorë dhe nëntitujt. */
+h1,
+h2,
+h3 {
+    font-family: 'Playfair Display', Georgia, serif !important;
+}
+
+/* Vendos ngjyrën e përgjithshme të sfondit të faqes. */
+body {
+    background-color: var(--paper) !important;
+}
+
+/* Vendos ngjyrën e errët në header dhe footer. */
+header,
+footer,
+body:not(.library-home) header {
+    background: var(--navy) !important;
+}
+
+/* =========================================
+   HEADER - PJESA E SIPËRME E FAQES
+========================================= */
+
+/* Organizimi i elementeve në header:
+   logoja dhe navigimi vendosen në skaje të kundërta. */
+.app-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    padding: 18px 6%;
+}
+
+/* Dizajni i lidhjeve dhe tekstit brenda header-it. */
+.app-header a,
+.app-header span {
+    color: #f4f1e9;
+    text-decoration: none;
+    font-size: 14px;
+}
+
+/* Organizimi i lidhjeve të navigimit. */
+.app-header nav {
+    display: flex;
+    gap: 22px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+/* Ndryshon ngjyrën e lidhjeve kur vendoset kursori mbi to.
+   Gjithashtu përcakton ngjyrën e elementeve span. */
+.app-header nav a:hover,
+.app-header span {
+    color: var(--sand);
+}
+
+/* Dizajni i emrit të bibliotekës në header. */
+.app-header .app-brand {
+    color: var(--sand);
+    font-weight: 700;
+    letter-spacing: .14em;
+}
+
+/* Dizajni i simbolit që shfaqet pranë emrit të bibliotekës. */
+.app-brand b {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--sand);
+    border-radius: 50%;
+    margin-right: 8px;
+}
+
+/* =========================================
+   FAQET E HUAZIMEVE
+========================================= */
+
+/* Stilet bazë për faqen e huazimeve dhe panelin e administratorit. */
+.loans-page,
+.loans-admin {
+    margin: 0;
+    color: var(--ink);
+    line-height: 1.6;
+}
+
+/* Siguron që padding dhe border të përfshihen në madhësinë totale
+   të të gjithë elementeve brenda këtyre faqeve. */
+.loans-page *,
+.loans-admin * {
+    box-sizing: border-box;
+}
+
+/* Përcakton gjerësinë dhe pozicionimin e përmbajtjes kryesore. */
+.loans-page .container,
+.loans-admin .container {
+    width: 92%;
+    max-width: 1200px;
+    margin: 35px auto;
+}
+
+/* Dizajni i titujve në faqen e huazimeve dhe panelin e administratorit. */
+.loans-page h1,
+.loans-page h2,
+.loans-admin h1 {
+    font-weight: 500;
+    margin: 0 0 6px;
+}
+
+/* Përdor ngjyrë më të zbehtë për tekstet përshkruese. */
+.titulli p,
+.pershkrimi,
+.detajet {
+    color: var(--muted);
+}
+
+/* =========================================
+   LISTA DHE KARTAT E LIBRAVE
+========================================= */
+
+/* Shfaq kartat në formë rrjeti.
+   repeat(auto-fill, ...) krijon aq kolona sa lejon hapësira. */
+.lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 22px;
+    margin-top: 25px;
+}
+
+/* Dizajni i përbashkët për kartat, kutinë bosh dhe tabelën. */
+.karta,
+.bosh,
+.tabela {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    box-shadow: 0 12px 35px rgba(20,31,45,.06);
+}
+
+/* Përcakton hapësirën e brendshme të kartave dhe kutisë bosh. */
+.karta,
+.bosh {
+    padding: 24px;
+}
+
+/* Qendërzon tekstin brenda kutisë bosh. */
+.bosh {
+    text-align: center;
+}
+
+/* Përcakton madhësinë e ikonave. */
+.ikona {
+    font-size: 28px;
+}
+
+/* Dizajni i detajeve të librit. */
+.detajet {
+    font-size: 14px;
+    margin-bottom: 14px;
+}
+
+/* =========================================
+   TABELA E HUAZIMEVE
+========================================= */
+
+/* Lejon lëvizjen horizontale nëse tabela është më e gjerë se ekrani. */
+.tabela {
+    overflow-x: auto;
+}
+
+/* Përcakton madhësinë dhe paraqitjen e tabelës së administratorit. */
+.loans-admin table {
+    width: 100%;
+    min-width: 900px;
+    border-collapse: collapse;
+}
+
+/* Dizajni i qelizave dhe titujve të tabelës. */
+.loans-admin th,
+.loans-admin td {
+    padding: 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+}
+
+/* Dizajni i rreshtit të titujve të tabelës. */
+.loans-admin th {
+    background: var(--navy);
+    color: var(--sand);
+}
+
+/* =========================================
+   STATUSI I HUAZIMEVE
+========================================= */
+
+/* Dizajni i përgjithshëm i etiketave të statusit. */
+.statusi {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 12px;
+}
+
+/* Ngjyra për statusin e librit të rezervuar. */
+.status-rezervuar,
+.rezervuar {
+    background: #e3f3f2;
+    color: #116a6e;
+}
+
+/* Ngjyra për statusin e librit të huazuar. */
+.status-huazuar,
+.huazuar {
+    background: #f6ecd0;
+    color: #7a5b12;
+}
+
+/* Ngjyra për kërkesën e kthimit të librit. */
+.status-kerkese_kthimi,
+.kerkese_kthimi {
+    background: #ece7f3;
+    color: #5c4b70;
+}
+
+/* Ngjyra për statusin e librit të kthyer. */
+.status-kthyer,
+.kthyer {
+    background: #e2efe5;
+    color: #2f6141;
+}
+
+/* =========================================
+   MESAZHET E SISTEMIT
+========================================= */
+
+/* Dizajni i përgjithshëm i mesazheve. */
+.mesazhi {
+    padding: 14px 18px;
+    border-radius: 4px;
+    margin: 18px 0;
+}
+
+/* Ngjyrat e mesazhit që tregon suksesin e veprimit. */
+.sukses {
+    background: #e2efe5;
+    color: #2f6141;
+}
+
+/* Ngjyrat e mesazhit që tregon gabimin. */
+.gabim {
+    background: #fff0ee;
+    color: #9c3933;
+}
+
+/* =========================================
+   BUTONAT
+========================================= */
+
+/* Dizajni i përbashkët për butonat e kthimit,
+   butonat e administratorit dhe butonin e panelit. */
+.butoni-kthimit,
+.loans-admin .btn,
+.butoni-panelit {
+    display: inline-block;
+    border: 0;
+    border-radius: 3px;
+    padding: 12px 18px;
+    background: var(--teal);
+    color: #102331;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+/* Butoni i kthimit zë të gjithë gjerësinë e hapësirës ku ndodhet. */
+.butoni-kthimit {
+    width: 100%;
+}
+
+/* Dizajni i butonave të çaktivizuar në faqen e huazimeve.
+   Nuk lejon klikimin dhe nuk shfaq animacion gjatë hover-it. */
+.loans-page button:disabled {
+    background: #e5e7eb !important;
+    color: #666 !important;
+    cursor: not-allowed;
+    transform: none !important;
+}
+
+/* =========================================
+   FOOTER - PJESA E POSHTME E FAQES
+========================================= */
+
+/* Qendërzon tekstin në footer dhe përcakton hapësirat e tij. */
+.loans-page footer {
+    text-align: center;
+    color: #c7cbd0;
+    padding: 28px;
+    font-size: 13px;
+}
+
+/* =========================================
+   IMAZHET E LIBRAVE
+========================================= */
+
+/* Përshtat imazhet brenda elementeve cover dhe libri,
+   duke ruajtur përmasat e tyre pa i prerë. */
+.cover img,
+.libri img {
+    object-fit: contain;
+}
