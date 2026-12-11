@@ -213,6 +213,31 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ndrysho"])) { // kont
         } // mbyll bllokun
 
         $stmt->close(); // mbyll kërkesën
+
+        // Kopertina e re (opsionale)
+        $skedari = $_FILES["kopertina_re"] ?? null; // fotografia e zgjedhur
+        if ($skedari && $skedari["error"] !== UPLOAD_ERR_NO_FILE) { // a u zgjodh fotografi
+            $info = $skedari["error"] === UPLOAD_ERR_OK ? getimagesize($skedari["tmp_name"]) : false; // kontrollo që është foto
+            $llojet = ["image/jpeg" => "jpg", "image/png" => "png", "image/webp" => "webp"]; // formatet e lejuara
+            $tipi = $info["mime"] ?? ""; // formati i skedarit
+            $emriRi = "uploads/kopertina/libri_" . bin2hex(random_bytes(8)) . "." . ($llojet[$tipi] ?? ""); // emër unik
+
+            if (isset($llojet[$tipi]) && $skedari["size"] <= 3 * 1024 * 1024
+                && move_uploaded_file($skedari["tmp_name"], __DIR__ . "/" . $emriRi)) { // ruaj foton
+                $q = $conn->prepare("SELECT kopertina FROM books WHERE id = ?"); // gjej kopertinën e vjetër
+                $q->bind_param("i", $id);
+                $q->execute();
+                $vjeter = $q->get_result()->fetch_assoc()["kopertina"] ?? "";
+                $q = $conn->prepare("UPDATE books SET kopertina = ? WHERE id = ?"); // ruaj kopertinën e re
+                $q->bind_param("si", $emriRi, $id);
+                $q->execute();
+                // fshij vetëm fotot e ngarkuara më parë, jo ato të koleksionit
+                if (strpos($vjeter, "uploads/kopertina/libri_") === 0 && is_file(__DIR__ . "/" . $vjeter)) unlink(__DIR__ . "/" . $vjeter);
+            } else { // fotoja nuk pranohet
+                $mesazhi = "Kopertina nuk u ndryshua: lejohet JPG, PNG ose WEBP deri në 3 MB.";
+                $llojiMesazhit = "error";
+            }
+        }
     } // mbyll bllokun
 } // mbyll bllokun
 
@@ -821,7 +846,7 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
     <?php if ($eshteAdmin): ?> <!-- fillon kodi PHP -->
     <section class="panel seed-panel"> <!-- seksion i faqes -->
         <div><h2>✦ Koleksioni fillestar</h2><p>Shto libra shqip, anglisht dhe gjermanisht me kopertina. Titujt që ekzistojnë nuk dublikohen.</p></div> <!-- titull -->
-        <form method="POST" onsubmit="return confirm('Të shtohen librat e koleksionit fillestar?');"> <!-- formular -->
+        <form method="POST" data-konfirmo="Të shtohen librat e koleksionit fillestar?"> <!-- formular -->
 <?= csrf_fusha() ?> <!-- tekst ose element i faqes -->
             <button type="submit" name="shto_koleksion" class="btn btn-gold">+ Shto 59 libra</button> <!-- buton -->
         </form> <!-- mbyll elementin form -->
@@ -903,7 +928,7 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
                                 <?php if ($eshteAdmin): ?> <!-- fillon kodi PHP -->
                                     <form
                                         method="POST"
-                                        onsubmit="return confirm('A je i sigurt që dëshiron ta fshish këtë libër?');"
+                                        data-konfirmo="A je i sigurt që dëshiron ta fshish këtë libër?"
                                     > <!-- tekst ose element i faqes -->
 <?= csrf_fusha() ?> <!-- tekst ose element i faqes -->
                                         <input
@@ -961,9 +986,14 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
     "> <!-- tekst ose element i faqes -->
         <h2 style="margin-bottom:20px;">✏️ Ndrysho librin</h2> <!-- titull -->
 
-        <form method="POST"> <!-- formular -->
+        <form method="POST" enctype="multipart/form-data"> <!-- formular -->
 <?= csrf_fusha() ?> <!-- tekst ose element i faqes -->
             <input type="hidden" name="id" id="edit_id"> <!-- fushë për të dhëna -->
+
+            <div class="field" style="margin-bottom:14px;"> <!-- fusha për kopertinë -->
+                <label>Kopertina e re (lëre bosh nëse s’ndryshon)</label>
+                <input type="file" name="kopertina_re" accept=".jpg,.jpeg,.png,.webp">
+            </div>
 
             <div class="field" style="margin-bottom:14px;"> <!-- kuti përmbajtjeje -->
                 <label>Titulli</label> <!-- etiketë e fushës -->
@@ -1027,6 +1057,7 @@ window.addEventListener("click", function(event) { // funksion
 
 <p style="text-align:center;font-size:12px">Kopertinat: <a href="https://openlibrary.org">Open Library</a></p> <!-- paragraf -->
 <script src="covers.js?v=1"></script> <!-- skripti JavaScript -->
+<script src="konfirmo.js?v=1"></script>
 </body> <!-- mbyll elementin body -->
 </html> <!-- mbyll elementin html -->
 
