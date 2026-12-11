@@ -5,6 +5,8 @@ if (session_status() === PHP_SESSION_NONE) { // menaxhon sesionin e përdoruesit
 
 // Lidhja me databazën
 require_once "db.php"; // përfshin skedarin e nevojshëm
+require_once "siguria.php"; // funksionet e përbashkëta
+tabela_vleresimeve($conn); // siguro tabelën e vlerësimeve
 
 // Pa kyçje -> kthehu te login
 if (!isset($_SESSION["user_id"])) { // kontrollon kushtin
@@ -631,6 +633,14 @@ footer{background:#151c2c!important;color:#e8e8e4!important} /* stil për footer
                         <div class="sasia"> <!-- kuti përmbajtjeje -->
                             Kopje të lira: <?= (int)$libri["sasia"] ?> <!-- tekst ose element i faqes -->
                         </div> <!-- mbyll elementin div -->
+
+                        <?php // mesatarja e yjeve për këtë libër
+                        $q = $conn->prepare("SELECT ROUND(AVG(yje),1) m, COUNT(*) n FROM vleresimet WHERE book_id = ?");
+                        $q->bind_param("i", $libri["id"]);
+                        $q->execute();
+                        $v = $q->get_result()->fetch_assoc();
+                        ?>
+                        <div style="color:#b77f0d"><?= $v["n"] ? "★ " . h($v["m"]) . " / 5 (" . (int)$v["n"] . ")" : "☆ Pa vlerësime" ?></div> <!-- vlerësimi -->
 
                         <?php if ($eshteNxenes): ?> <!-- fillon kodi PHP -->
 
