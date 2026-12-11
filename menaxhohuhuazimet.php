@@ -1,182 +1,130 @@
-<?php
-// Kontrollon nëse sesioni nuk është aktiv dhe e fillon atë.
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 
-// Përfshin lidhjen me databazën.
-require_once "db.php";
+<?php // fillon kodi PHP
+if (session_status() === PHP_SESSION_NONE) { // menaxhon sesionin e përdoruesit
+    session_start(); // menaxhon sesionin e përdoruesit
+} // mbyll bllokun
 
-// Kontrollon nëse përdoruesi është i kyçur në sistem.
-if (!isset($_SESSION["user_id"])) {
+// Lidhja me databazën
+require_once "db.php"; // përfshin skedarin e nevojshëm
+require_once "siguria.php"; // përfshin skedarin e nevojshëm
+csrf_kontrollo(); // mbrojtje CSRF për çdo POST
 
-    // Nëse nuk është i kyçur, e ridrejton te faqja e kyçjes.
-    header("Location: login.php");
-    exit;
-}
+// Pa kyçje -> kthehu te login
+if (!isset($_SESSION["user_id"])) { // kontrollon kushtin
+    header("Location: login.php"); // ridrejton te faqja tjetër
+    exit; // ndalon skriptin
+} // mbyll bllokun
 
-// Merr rolin e përdoruesit, largon hapësirat dhe e kthen në shkronja të vogla.
-$roli = strtolower(trim($_SESSION["roli"] ?? ""));
+$roli = roli_aktual($conn); // roli merret nga databaza
 
-// Kontrollon nëse roli është administrator ose admin.
-// in_array() kontrollon nëse vlera gjendet në vargun e dhënë.
-// true kërkon krahasim të saktë edhe të tipit të të dhënave.
-if (!in_array($roli, ["administrator", "admin"], true)) {
+if (!in_array($roli, ["administrator", "admin"], true)) { // kontrollon kushtin
+    die("Nuk ke leje për këtë faqe."); // ndalon skriptin
+} // mbyll bllokun
 
-    // Nëse përdoruesi nuk ka njërin nga këto role, ia ndalon qasjen.
-    die("Nuk ke leje për këtë faqe.");
-}
+$mesazhi = ""; // vendos vlerën e mesazhi
+$lloji = ""; // vendos vlerën e lloji
 
-// Variablat që ruajnë mesazhin dhe llojin e tij.
-$mesazhi = "";
-$lloji = "";
+// Pastron tekstin para shfaqjes (mbrojtje XSS)
+function h($v) { // funksioni h
+    return htmlspecialchars((string)$v, ENT_QUOTES, "UTF-8"); // kthen rezultatin
+} // mbyll bllokun
 
-// Funksion ndihmës për shfaqjen e sigurt të të dhënave në HTML.
-function h($v) {
+// Konfirmimi i kthimit të librit
+if ($_SERVER["REQUEST_METHOD"] === "POST" && // kontrollon kushtin
+    ($_POST["action"] ?? "") === "konfirmo_kthimin") { // instruksion PHP
 
-    // Shndërron vlerën në tekst dhe parandalon interpretimin e HTML-së së padëshiruar.
-    return htmlspecialchars((string)$v, ENT_QUOTES, "UTF-8");
-}
+    $huazimi_id = (int)($_POST["huazimi_id"] ?? 0); // vendos vlerën e huazimi_id
+    $filloi = false; // vendos vlerën e filloi
 
-// =========================================
-// KONFIRMIMI I KTHIMIT TË LIBRIT
-// =========================================
+    try { // provon veprimin
+        if ($huazimi_id <= 0) { // kontrollon kushtin
+            throw new Exception("Huazimi nuk është i vlefshëm."); // ngre një gabim
+        } // mbyll bllokun
 
-// Kontrollon nëse formulari është dërguar me metodën POST
-// dhe nëse veprimi i kërkuar është konfirmimi i kthimit.
-if ($_SERVER["REQUEST_METHOD"] === "POST" &&
-    ($_POST["action"] ?? "") === "konfirmo_kthimin") {
+        // Transaksion: ose ruhen të gjitha ndryshimet, ose asnjë
+        $conn->begin_transaction(); // fillon transaksionin
+        $filloi = true; // vendos vlerën e filloi
 
-    // Merr ID-në e huazimit nga formulari dhe e kthen në numër të plotë.
-    $huazimi_id = (int)($_POST["huazimi_id"] ?? 0);
-
-    // Tregon nëse transaksioni në databazë ka filluar.
-    $filloi = false;
-
-    // Try përdoret për të kapur gabimet gjatë procesit të kthimit.
-    try {
-
-        // Kontrollon nëse ID-ja e huazimit është e vlefshme.
-        if ($huazimi_id <= 0) {
-            throw new Exception("Huazimi nuk është i vlefshëm.");
-        }
-
-        // Fillon një transaksion në databazë.
-        $conn->begin_transaction();
-
-        // Tregon se transaksioni ka filluar me sukses.
-        $filloi = true;
-
-        // Merr huazimin dhe bllokon rreshtin gjatë transaksionit.
-        // FOR UPDATE parandalon ndryshimet e njëkohshme në të njëjtin rresht.
-        $stmt = $conn->prepare(
+        // Merr huazimin dhe blloko rreshtin
+        $stmt = $conn->prepare( // përgatit kërkesën SQL
             "SELECT id, book_id, statusi
              FROM borrowings
              WHERE id = ?
-             FOR UPDATE"
-        );
+             FOR UPDATE" // përditëson të dhëna
+        ); // mbyll bllokun
 
-        // Lidh ID-në e huazimit me pyetjen SQL.
-        // "i" tregon se parametri është numër i plotë.
-        $stmt->bind_param("i", $huazimi_id);
+        $stmt->bind_param("i", $huazimi_id); // lidh vlerat me kërkesën
+        $stmt->execute(); // ekzekuton kërkesën
 
-        // Ekzekuton pyetjen SQL.
-        $stmt->execute();
+        $huazimi = $stmt->get_result()->fetch_assoc(); // lexon rreshtin nga rezultati
+        $stmt->close(); // mbyll kërkesën
 
-        // Merr të dhënat e huazimit si varg asociativ.
-        $huazimi = $stmt->get_result()->fetch_assoc();
+        if (!$huazimi || $huazimi["statusi"] !== "kerkese_kthimi") { // kontrollon kushtin
+            throw new Exception("Kjo kërkesë është përpunuar ose nuk ekziston."); // ngre një gabim
+        } // mbyll bllokun
 
-        // Mbyll deklaratën SQL.
-        $stmt->close();
-
-        // Kontrollon nëse huazimi ekziston
-        // dhe nëse statusi i tij është kërkesë kthimi.
-        if (!$huazimi || $huazimi["statusi"] !== "kerkese_kthimi") {
-            throw new Exception("Kjo kërkesë është përpunuar ose nuk ekziston.");
-        }
-
-        // =========================================
-        // NDRYSHIMI I STATUSIT TË HUAZIMIT
-        // =========================================
-
-        // Përgatit pyetjen SQL për ndryshimin e statusit në "kthyer".
-        $stmt = $conn->prepare(
+        // Konfirmo kthimin
+        $stmt = $conn->prepare( // përgatit kërkesën SQL
             "UPDATE borrowings
              SET statusi = 'kthyer'
-             WHERE id = ? AND statusi = 'kerkese_kthimi'"
-        );
+             WHERE id = ? AND statusi = 'kerkese_kthimi'" // kushti i filtrimit
+        ); // mbyll bllokun
 
-        // Lidh ID-në e huazimit me pyetjen SQL.
-        $stmt->bind_param("i", $huazimi_id);
+        $stmt->bind_param("i", $huazimi_id); // lidh vlerat me kërkesën
+        $stmt->execute(); // ekzekuton kërkesën
 
-        // Ekzekuton përditësimin e statusit.
-        $stmt->execute();
+        if ($stmt->affected_rows !== 1) { // kontrollon kushtin
+            throw new Exception("Kthimi nuk u konfirmua."); // ngre një gabim
+        } // mbyll bllokun
 
-        // Kontrollon nëse është ndryshuar saktësisht një rresht.
-        if ($stmt->affected_rows !== 1) {
-            throw new Exception("Kthimi nuk u konfirmua.");
-        }
+        $stmt->close(); // mbyll kërkesën
 
-        // Mbyll deklaratën SQL.
-        $stmt->close();
+        // Shto përsëri një kopje në stok
+        $stmt = $conn->prepare( // përgatit kërkesën SQL
+            "UPDATE books SET sasia = sasia + 1 WHERE id = ?" // përditëson të dhëna
+        ); // mbyll bllokun
 
-        // =========================================
-        // PËRDITËSIMI I SASISË SË LIBRIT
-        // =========================================
+        $stmt->bind_param("i", $huazimi["book_id"]); // lidh vlerat me kërkesën
+        $stmt->execute(); // ekzekuton kërkesën
 
-        // Përgatit pyetjen SQL për shtimin e një kopjeje në stok.
-        $stmt = $conn->prepare(
-            "UPDATE books SET sasia = sasia + 1 WHERE id = ?"
-        );
+        if ($stmt->affected_rows !== 1) { // kontrollon kushtin
+            throw new Exception("Sasia e librit nuk u përditësua."); // ngre një gabim
+        } // mbyll bllokun
 
-        // Lidh ID-në e librit me pyetjen SQL.
-        $stmt->bind_param("i", $huazimi["book_id"]);
+        $stmt->close(); // mbyll kërkesën
 
-        // Ekzekuton përditësimin e sasisë së librit.
-        $stmt->execute();
+        // Ruaj ndryshimet
+        $conn->commit(); // ruan ndryshimet
+        $filloi = false; // vendos vlerën e filloi
 
-        // Kontrollon nëse sasia e librit është përditësuar.
-        if ($stmt->affected_rows !== 1) {
-            throw new Exception("Sasia e librit nuk u përditësua.");
-        }
+        $mesazhi = "Kthimi i librit u konfirmua me sukses!"; // vendos vlerën e mesazhi
+        $lloji = "sukses"; // vendos vlerën e lloji
 
-        // Mbyll deklaratën SQL.
-        $stmt->close();
+    } catch (Throwable $e) { // kap gabimin
 
-        // Nëse të gjitha veprimet kanë sukses, i ruan ndryshimet në databazë.
-        $conn->commit();
+        if ($filloi) { // kontrollon kushtin
+            // Anulo ndryshimet kur ka gabim
+            $conn->rollback(); // anulon ndryshimet
+        } // mbyll bllokun
 
-        // Tregon se transaksioni është përfunduar.
-        $filloi = false;
+        $mesazhi = "Gabim: " . $e->getMessage(); // vendos vlerën e mesazhi
+        $lloji = "gabim"; // vendos vlerën e lloji
+    } // mbyll bllokun
+} // mbyll bllokun
 
-        // Përgatit mesazhin e suksesit.
-        $mesazhi = "Kthimi i librit u konfirmua me sukses!";
+// Konfirmimi i dorëzimit: rezervimi kthehet në huazim
+if ($_SERVER["REQUEST_METHOD"] === "POST" && ($_POST["action"] ?? "") === "konfirmo_dorezimin") { // kontrollon kushtin
+    $id = (int)($_POST["huazimi_id"] ?? 0); // vendos vlerën e id
+    $stmt = $conn->prepare("UPDATE borrowings SET statusi = 'huazuar' WHERE id = ? AND statusi = 'rezervuar'"); // përgatit kërkesën SQL
+    $stmt->bind_param("i", $id); // lidh vlerat me kërkesën
+    $stmt->execute(); // ekzekuton kërkesën
+    $ok = $stmt->affected_rows === 1; // vendos vlerën e ok
+    $stmt->close(); // mbyll kërkesën
+    $mesazhi = $ok ? "Dorëzimi u konfirmua." : "Rezervimi nuk u gjet."; // vendos vlerën e mesazhi
+    $lloji = $ok ? "sukses" : "gabim"; // vendos vlerën e lloji
+} // mbyll bllokun
 
-        // Përcakton llojin e mesazhit.
-        $lloji = "sukses";
-
-    } catch (Throwable $e) {
-
-        // Nëse transaksioni ka filluar dhe ndodh gabim,
-        // anulon ndryshimet e kryera gjatë transaksionit.
-        if ($filloi) {
-            $conn->rollback();
-        }
-
-        // Ruajtja e mesazhit të gabimit.
-        $mesazhi = "Gabim: " . $e->getMessage();
-
-        // Përcakton llojin e mesazhit si gabim.
-        $lloji = "gabim";
-    }
-}
-
-// =========================================
-// MARRJA E TË GJITHA HUAZIMEVE
-// =========================================
-
-// Përgatit pyetjen SQL për marrjen e të dhënave të huazimeve,
-// emrave të nxënësve dhe të dhënave të librave.
+// Merr të gjitha huazimet dhe emrat e nxënësve
 $sql = "
     SELECT
         br.id,
@@ -190,256 +138,160 @@ $sql = "
         b.titulli,
         b.autori
     FROM borrowings br
-
-    -- Lidh tabelën e huazimeve me tabelën e përdoruesve.
     INNER JOIN users u ON br.user_id = u.id
-
-    -- Lidh tabelën e huazimeve me tabelën e librave.
     INNER JOIN books b ON br.book_id = b.id
-
-    -- Rendit kërkesat e kthimit të parat,
-    -- pastaj librat e huazuar dhe në fund statuset e tjera.
     ORDER BY
         CASE
             WHEN br.statusi = 'kerkese_kthimi' THEN 0
             WHEN br.statusi = 'huazuar' THEN 1
             ELSE 2
         END,
-
-        -- Brenda secilit grup, rendit sipas ID-së në rend zbritës.
         br.id DESC
-";
+"; // instruksion PHP
 
-// Ekzekuton pyetjen SQL dhe merr rezultatet.
-$result = $conn->query($sql);
+$result = $conn->query($sql); // vendos vlerën e result
 
-// Kontrollon nëse pyetja SQL është ekzekutuar me sukses.
-if (!$result) {
+if (!$result) { // kontrollon kushtin
+    die("Gabim gjatë marrjes së huazimeve: " . h($conn->error)); // ndalon skriptin
+} // mbyll bllokun
+?> <!-- tekst ose element i faqes -->
 
-    // Në rast gabimi, ndalon ekzekutimin dhe shfaq mesazhin.
-    die("Gabim gjatë marrjes së huazimeve: " . h($conn->error));
-}
-?>
+<!DOCTYPE html> <!-- dokument HTML5 -->
+<html lang="sq"> <!-- tekst ose element i faqes -->
+<head> <!-- koka e dokumentit -->
+<meta charset="UTF-8"> <!-- të dhëna për shfletuesin -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- të dhëna për shfletuesin -->
+<title>Menaxhimi i huazimeve</title> <!-- titulli i skedës -->
+<link rel="preconnect" href="https://fonts.googleapis.com"> <!-- lidh stilet ose fontet -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet"> <!-- lidh stilet ose fontet -->
+<link rel="stylesheet" href="theme.css?v=1"> <!-- lidh stilet ose fontet -->
+</head> <!-- mbyll elementin head -->
 
-<!DOCTYPE html>
-<html lang="sq">
-<head>
+<body class="loans-admin"> <!-- trupi i faqes -->
 
-    <!-- Përcakton kodimin e karaktereve për shkronjat shqipe. -->
-    <meta charset="UTF-8">
+<header class="app-header"> <!-- koka e dokumentit -->
+    <a class="app-brand" href="dashboard.php"><b>B</b> BIBLIOTEKA IME</a> <!-- link -->
+    <nav><span>Administratori</span><a href="dashboard.php">Paneli</a><a href="explorimilibrat.php">Librat</a><a href="logout.php">Dil</a></nav> <!-- menyja -->
+</header> <!-- mbyll elementin header -->
 
-    <!-- E përshtat faqen me madhësinë e ekranit. -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<div class="container"> <!-- kuti përmbajtjeje -->
 
-    <!-- Titulli që shfaqet në shfletues. -->
-    <title>Menaxhimi i huazimeve</title>
+    <h1>Menaxhimi i huazimeve</h1> <!-- titull -->
 
-    <!-- Përgatit lidhjen me serverin e Google Fonts për ngarkim më të shpejtë. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <p class="pershkrimi"> <!-- paragraf -->
+        Shiko cilët nxënës kanë huazuar libra dhe konfirmo kthimet. <!-- tekst ose element i faqes -->
+    </p> <!-- mbyll elementin p -->
 
-    <!-- Importon fontet DM Sans dhe Playfair Display. -->
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
+    <?php if ($mesazhi !== ""): ?> <!-- fillon kodi PHP -->
+        <div class="mesazhi <?= h($lloji) ?>"> <!-- kuti përmbajtjeje -->
+            <?= h($mesazhi) ?> <!-- tekst ose element i faqes -->
+        </div> <!-- mbyll elementin div -->
+    <?php endif; ?> <!-- fillon kodi PHP -->
 
-    <!-- Lidh këtë faqe me skedarin CSS ku ruhen stilet e përbashkëta. -->
-    <link rel="stylesheet" href="theme.css?v=1">
+    <?php if ($result->num_rows > 0): ?> <!-- fillon kodi PHP -->
 
-</head>
+        <div class="tabela"> <!-- kuti përmbajtjeje -->
 
-<!-- Klasa loans-admin mundëson aplikimin e stileve të posaçme për administratorin. -->
-<body class="loans-admin">
+            <table> <!-- tabelë -->
+                <thead> <!-- tekst ose element i faqes -->
+                    <tr> <!-- rresht ose qelizë e tabelës -->
+                        <th>Nxënësi</th> <!-- rresht ose qelizë e tabelës -->
+                        <th>Username</th> <!-- rresht ose qelizë e tabelës -->
+                        <th>Libri</th> <!-- rresht ose qelizë e tabelës -->
+                        <th>Autori</th> <!-- rresht ose qelizë e tabelës -->
+                        <th>Data e huazimit</th> <!-- rresht ose qelizë e tabelës -->
+                        <th>Data e kthimit</th> <!-- rresht ose qelizë e tabelës -->
+                        <th>Statusi</th> <!-- rresht ose qelizë e tabelës -->
+                        <th>Veprimi</th> <!-- rresht ose qelizë e tabelës -->
+                    </tr> <!-- mbyll elementin tr -->
+                </thead> <!-- mbyll elementin thead -->
 
-<!-- HEADER: Pjesa e sipërme e faqes. -->
-<header class="app-header">
+                <tbody> <!-- tekst ose element i faqes -->
 
-    <!-- Logoja dhe emri i bibliotekës.
-         Klikimi e dërgon administratorin te paneli kryesor. -->
-    <a class="app-brand" href="dashboard.php">
+                <?php while ($r = $result->fetch_assoc()): ?> <!-- fillon kodi PHP -->
 
-        <!-- Shkronja B paraqitet si simbol i logos. -->
-        <b>B</b> BIBLIOTEKA IME
+                    <tr> <!-- rresht ose qelizë e tabelës -->
+                        <td><?= h($r["emri"]) ?></td> <!-- rresht ose qelizë e tabelës -->
+                        <td><?= h($r["username"]) ?></td> <!-- rresht ose qelizë e tabelës -->
+                        <td><?= h($r["titulli"]) ?></td> <!-- rresht ose qelizë e tabelës -->
+                        <td><?= h($r["autori"]) ?></td> <!-- rresht ose qelizë e tabelës -->
+                        <td><?= h($r["data_huazimit"]) ?></td> <!-- rresht ose qelizë e tabelës -->
+                        <td><?= h($r["data_kthimit"]) ?></td> <!-- rresht ose qelizë e tabelës -->
 
-    </a>
+                        <td> <!-- rresht ose qelizë e tabelës -->
+                            <span class="statusi <?= h($r["statusi"]) ?>"> <!-- tekst i veçuar -->
+                                <?php // fillon kodi PHP
+                                $emrat = [ // vendos vlerën e emrat
+                                    "rezervuar" => "I rezervuar", // çift çelës dhe vlerë
+                                    "huazuar" => "I huazuar", // çift çelës dhe vlerë
+                                    "kerkese_kthimi" => "Kërkesë kthimi", // çift çelës dhe vlerë
+                                    "kthyer" => "I kthyer" // çift çelës dhe vlerë
+                                ]; // mbyll bllokun
 
-    <!-- NAV: Përmban lidhjet kryesore të navigimit. -->
-    <nav>
+                                echo h($emrat[$r["statusi"]] ?? $r["statusi"]); // shfaq tekstin
+                                ?> <!-- tekst ose element i faqes -->
+                            </span> <!-- mbyll elementin span -->
+                        </td> <!-- mbyll elementin td -->
 
-        <!-- Tregon rolin e përdoruesit. -->
-        <span>Administratori</span>
+                        <td> <!-- rresht ose qelizë e tabelës -->
 
-        <!-- Lidhja për te paneli kryesor. -->
-        <a href="dashboard.php">Paneli</a>
+                            <?php if ($r["statusi"] === "kerkese_kthimi"): ?> <!-- fillon kodi PHP -->
 
-        <!-- Lidhja për te faqja e eksplorimit të librave. -->
-        <a href="explorimilibrat.php">Librat</a>
-
-        <!-- Lidhja për të dalë nga llogaria. -->
-        <a href="logout.php">Dil</a>
-
-    </nav>
-
-</header>
-
-<!-- CONTAINER: Përmban pjesën kryesore të faqes. -->
-<div class="container">
-
-    <!-- Titulli kryesor i faqes. -->
-    <h1>Menaxhimi i huazimeve</h1>
-
-    <!-- Përshkrimi i funksionit të kësaj faqeje. -->
-    <p class="pershkrimi">
-        Shiko cilët nxënës kanë huazuar libra dhe konfirmo kthimet.
-    </p>
-
-    <!-- Kontrollon nëse ekziston një mesazh për t'u shfaqur. -->
-    <?php if ($mesazhi !== ""): ?>
-
-        <!-- Shfaq mesazhin me klasën përkatëse: sukses ose gabim. -->
-        <div class="mesazhi <?= h($lloji) ?>">
-
-            <!-- Shfaq përmbajtjen e mesazhit në mënyrë të sigurt. -->
-            <?= h($mesazhi) ?>
-
-        </div>
-    <?php endif; ?>
-
-    <!-- Kontrollon nëse databaza ka kthyer të paktën një huazim. -->
-    <?php if ($result->num_rows > 0): ?>
-
-        <!-- Kutia që përmban tabelën e huazimeve. -->
-        <div class="tabela">
-
-            <!-- Tabela ku paraqiten të dhënat e huazimeve. -->
-            <table>
-
-                <!-- THEAD: Pjesa e titujve të kolonave. -->
-                <thead>
-                    <tr>
-                        <th>Nxënësi</th>
-                        <th>Username</th>
-                        <th>Libri</th>
-                        <th>Autori</th>
-                        <th>Data e huazimit</th>
-                        <th>Data e kthimit</th>
-                        <th>Statusi</th>
-                        <th>Veprimi</th>
-                    </tr>
-                </thead>
-
-                <!-- TBODY: Pjesa ku paraqiten të dhënat nga databaza. -->
-                <tbody>
-
-                <!-- Cikli while merr dhe shfaq çdo huazim një nga një. -->
-                <?php while ($r = $result->fetch_assoc()): ?>
-
-                    <!-- Krijon një rresht të ri për çdo huazim. -->
-                    <tr>
-
-                        <!-- Shfaq emrin e nxënësit. -->
-                        <td><?= h($r["emri"]) ?></td>
-
-                        <!-- Shfaq username-in e nxënësit. -->
-                        <td><?= h($r["username"]) ?></td>
-
-                        <!-- Shfaq titullin e librit. -->
-                        <td><?= h($r["titulli"]) ?></td>
-
-                        <!-- Shfaq autorin e librit. -->
-                        <td><?= h($r["autori"]) ?></td>
-
-                        <!-- Shfaq datën e huazimit. -->
-                        <td><?= h($r["data_huazimit"]) ?></td>
-
-                        <!-- Shfaq datën e kthimit. -->
-                        <td><?= h($r["data_kthimit"]) ?></td>
-
-                        <!-- Kolona ku paraqitet statusi i huazimit. -->
-                        <td>
-
-                            <!-- Klasës së statusit i shtohet emri i statusit nga databaza. -->
-                            <span class="statusi <?= h($r["statusi"]) ?>">
-
-                                <?php
-                                // Vargu që përkthen statuset teknike në emra të kuptueshëm.
-                                $emrat = [
-                                    "rezervuar" => "I rezervuar",
-                                    "huazuar" => "I huazuar",
-                                    "kerkese_kthimi" => "Kërkesë kthimi",
-                                    "kthyer" => "I kthyer"
-                                ];
-
-                                // Shfaq emrin përkatës të statusit.
-                                // Nëse statusi nuk gjendet në varg, shfaq vlerën origjinale.
-                                echo h($emrat[$r["statusi"]] ?? $r["statusi"]);
-                                ?>
-
-                            </span>
-                        </td>
-
-                        <!-- Kolona ku paraqiten veprimet sipas statusit. -->
-                        <td>
-
-                            <!-- Nëse statusi është kërkesë kthimi, shfaq formularin e konfirmimit. -->
-                            <?php if ($r["statusi"] === "kerkese_kthimi"): ?>
-
-                                <!-- Formulari dërgon kërkesën me metodën POST.
-                                     Para dërgimit shfaqet një pyetje konfirmimi në JavaScript. -->
                                 <form method="POST" action="menaxhohuazimet.php"
-                                      onsubmit="return confirm('A e ke pranuar fizikisht librin dhe dëshiron ta konfirmosh kthimin?');">
+                                      onsubmit="return confirm('A e ke pranuar fizikisht librin dhe dëshiron ta konfirmosh kthimin?');"> <!-- tekst ose element i faqes -->
+<?= csrf_fusha() ?> <!-- tekst ose element i faqes -->
 
-                                    <!-- Fusha e fshehur dërgon ID-në e huazimit. -->
                                     <input type="hidden" name="huazimi_id"
-                                           value="<?= (int)$r["id"] ?>">
+                                           value="<?= (int)$r["id"] ?>"> <!-- tekst ose element i faqes -->
 
-                                    <!-- Butoni dërgon formularin me veprimin konfirmo_kthimin. -->
                                     <button class="btn" type="submit"
                                             name="action"
-                                            value="konfirmo_kthimin">
+                                            value="konfirmo_kthimin"> <!-- tekst ose element i faqes -->
+                                        Konfirmo kthimin <!-- tekst ose element i faqes -->
+                                    </button> <!-- mbyll elementin button -->
 
-                                        Konfirmo kthimin
+                                </form> <!-- mbyll elementin form -->
 
-                                    </button>
+                            <?php elseif ($r["statusi"] === "rezervuar"): ?> <!-- fillon kodi PHP -->
+                                <form method="POST" action="menaxhohuazimet.php"> <!-- formular -->
+                                    <?= csrf_fusha() ?> <!-- tekst ose element i faqes -->
+                                    <input type="hidden" name="huazimi_id" value="<?= (int)$r["id"] ?>"> <!-- fushë për të dhëna -->
+                                    <button class="btn" type="submit" name="action" value="konfirmo_dorezimin">Konfirmo dorëzimin</button> <!-- buton -->
+                                </form> <!-- mbyll elementin form -->
 
-                                </form>
+                            <?php elseif ($r["statusi"] === "huazuar"): ?> <!-- fillon kodi PHP -->
 
-                            <!-- Nëse libri është ende i huazuar, shfaq këtë tekst. -->
-                            <?php elseif ($r["statusi"] === "huazuar"): ?>
+                                <span>Ende i huazuar</span> <!-- tekst i veçuar -->
 
-                                <span>Ende i huazuar</span>
+                            <?php elseif ($r["statusi"] === "kthyer"): ?> <!-- fillon kodi PHP -->
 
-                            <!-- Nëse libri është kthyer, shfaq këtë tekst. -->
-                            <?php elseif ($r["statusi"] === "kthyer"): ?>
+                                <span>U kthye</span> <!-- tekst i veçuar -->
 
-                                <span>U kthye</span>
+                            <?php else: ?> <!-- fillon kodi PHP -->
 
-                            <!-- Për statuset e tjera nuk paraqitet ndonjë veprim. -->
-                            <?php else: ?>
+                                <span>Pa veprim</span> <!-- tekst i veçuar -->
 
-                                <span>Pa veprim</span>
+                            <?php endif; ?> <!-- fillon kodi PHP -->
 
-                            <?php endif; ?>
+                        </td> <!-- mbyll elementin td -->
+                    </tr> <!-- mbyll elementin tr -->
 
-                        </td>
-                    </tr>
+                <?php endwhile; ?> <!-- fillon kodi PHP -->
 
-                <!-- Përfundon cikli që shfaq të gjitha huazimet. -->
-                <?php endwhile; ?>
+                </tbody> <!-- mbyll elementin tbody -->
+            </table> <!-- mbyll elementin table -->
 
-                </tbody>
-            </table>
+        </div> <!-- mbyll elementin div -->
 
-        </div>
+    <?php else: ?> <!-- fillon kodi PHP -->
 
-    <!-- Nëse nuk ka asnjë huazim, shfaqet mesazhi përkatës. -->
-    <?php else: ?>
+        <div class="bosh"> <!-- kuti përmbajtjeje -->
+            <h3>Nuk ka ende huazime të regjistruara.</h3> <!-- titull -->
+        </div> <!-- mbyll elementin div -->
 
-        <!-- Kutia që tregon se lista e huazimeve është bosh. -->
-        <div class="bosh">
-            <h3>Nuk ka ende huazime të regjistruara.</h3>
-        </div>
+    <?php endif; ?> <!-- fillon kodi PHP -->
 
-    <?php endif; ?>
+</div> <!-- mbyll elementin div -->
 
-</div>
-
-</body>
-</html>
+</body> <!-- mbyll elementin body -->
+</html> <!-- mbyll elementin html -->
