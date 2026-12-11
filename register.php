@@ -1,135 +1,135 @@
-<?php // fillon kodi PHP
+<?php // fillon PHP
 // Lidhja me databazën
-require_once "db.php"; // përfshin skedarin e nevojshëm
+require_once "db.php"; // përfshin lidhjen me databazën
 
-$mesazhi = ""; // vendos vlerën e mesazhi
-$emri = ""; // vendos vlerën e emri
-$username = ""; // vendos vlerën e username
-$email = ""; // vendos vlerën e email
+$mesazhi = ""; // mesazhi për përdoruesin, fillimisht bosh
+$emri = ""; // vlera e fushës së emrit
+$username = ""; // vlera e username-it
+$email = ""; // vlera e email-it
 
 // Përpunon formularin e dërguar
-if ($_SERVER["REQUEST_METHOD"] === "POST") { // kontrollon kushtin
-    $emri = trim($_POST["emri"] ?? ""); // vendos vlerën e emri
-    $username = trim($_POST["username"] ?? ""); // vendos vlerën e username
-    $email = trim($_POST["email"] ?? ""); // vendos vlerën e email
-    $password = $_POST["password"] ?? ""; // vendos vlerën e password
-    $roli = "nxenes/e"; // vendos vlerën e roli
+if ($_SERVER["REQUEST_METHOD"] === "POST") { // a u dërgua formulari
+    $emri = trim($_POST["emri"] ?? ""); // emri pa hapësira anash
+    $username = trim($_POST["username"] ?? ""); // username-i i shkruar
+    $email = trim($_POST["email"] ?? ""); // email-i i shkruar
+    $password = $_POST["password"] ?? ""; // fjalëkalimi siç është shkruar
+    $roli = "nxenes/e"; // çdo llogari e re është nxënës
 
-    if ($emri === "" || $username === "" || $email === "" || $password === "") { // kontrollon kushtin
-        $mesazhi = "Plotëso të gjitha fushat."; // vendos vlerën e mesazhi
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) { // kontrollon kushtin tjetër
-        $mesazhi = "Shkruaj një email të vlefshëm."; // vendos vlerën e mesazhi
-    } elseif (strlen($password) < 8) { // kontrollon kushtin tjetër
-        $mesazhi = "Fjalëkalimi duhet t'i ketë së paku 8 karaktere."; // vendos vlerën e mesazhi
-    } else { // rasti përndryshe
-        try { // provon veprimin
-            $kontrollo = $conn->prepare("SELECT id FROM users WHERE username = ? OR email = ?"); // përgatit kërkesën SQL
-            $kontrollo->bind_param("ss", $username, $email); // lidh vlerat me kërkesën
-            $kontrollo->execute(); // ekzekuton kërkesën
-            $rezultati = $kontrollo->get_result(); // vendos vlerën e rezultati
+    if ($emri === "" || $username === "" || $email === "" || $password === "") { // a ka ndonjë fushë bosh
+        $mesazhi = "Plotëso të gjitha fushat."; // kërko plotësimin e fushave
+    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) { // a është email-i në formë të saktë
+        $mesazhi = "Shkruaj një email të vlefshëm."; // gabimi për email
+    } elseif (strlen($password) < 8) { // a është fjalëkalimi i shkurtër
+        $mesazhi = "Fjalëkalimi duhet t'i ketë së paku 8 karaktere."; // gabimi për gjatësinë
+    } else { // të dhënat janë në rregull
+        try { // provo regjistrimin
+            $kontrollo = $conn->prepare("SELECT id FROM users WHERE username = ? OR email = ?"); // kërko llogari me të njëjtin username ose email
+            $kontrollo->bind_param("ss", $username, $email); // lidh dy vlerat me pyetjen
+            $kontrollo->execute(); // ekzekuto kërkimin
+            $rezultati = $kontrollo->get_result(); // merr rezultatin
 
-            if ($rezultati->num_rows > 0) { // kontrollon kushtin
-                $mesazhi = "Ky username ose email ekziston."; // vendos vlerën e mesazhi
-            } else { // rasti përndryshe
+            if ($rezultati->num_rows > 0) { // a u gjet llogari ekzistuese
+                $mesazhi = "Ky username ose email ekziston."; // mos lejo dublikatë
+            } else { // përndryshe krijo llogarinë
                 // Fjalëkalimi ruhet i enkriptuar (hash)
-                $hash = password_hash($password, PASSWORD_DEFAULT); // vendos vlerën e hash
-                $shto = $conn->prepare( // përgatit kërkesën SQL
+                $hash = password_hash($password, PASSWORD_DEFAULT); // enkripto fjalëkalimin
+                $shto = $conn->prepare( // përgatit shtimin e përdoruesit
                     "INSERT INTO users (emri, username, email, password, roli) VALUES (?, ?, ?, ?, ?)" // shton të dhëna
-                ); // mbyll bllokun
-                $shto->bind_param("sssss", $emri, $username, $email, $hash, $roli); // lidh vlerat me kërkesën
+                ); // mbyll përgatitjen
+                $shto->bind_param("sssss", $emri, $username, $email, $hash, $roli); // lidh pesë vlerat si tekst
 
-                if ($shto->execute()) { // ekzekuton kërkesën
-                    $shto->close(); // mbyll kërkesën
-                    $kontrollo->close(); // mbyll kërkesën
-                    header("Location: login.php?regjistrimi=sukses"); // ridrejton te faqja tjetër
-                    exit; // ndalon skriptin
-                } else { // rasti përndryshe
-                    $mesazhi = "Regjistrimi dështoi. Provo përsëri."; // vendos vlerën e mesazhi
-                } // mbyll bllokun
-                $shto->close(); // mbyll kërkesën
-            } // mbyll bllokun
-            $kontrollo->close(); // mbyll kërkesën
-        } catch (Throwable $e) { // kap gabimin
-            $mesazhi = "Ndodhi një gabim gjatë regjistrimit. Kontrollo databazën."; // vendos vlerën e mesazhi
-        } // mbyll bllokun
-    } // mbyll bllokun
-} // mbyll bllokun
-?> <!-- tekst ose element i faqes -->
+                if ($shto->execute()) { // a u ruajt llogaria
+                    $shto->close(); // mbyll kërkesën e shtimit
+                    $kontrollo->close(); // mbyll kërkesën e kontrollit
+                    header("Location: login.php?regjistrimi=sukses"); // dërgo te kyçja me mesazh suksesi
+                    exit; // ndalo skriptin
+                } else { // nëse ruajtja dështoi
+                    $mesazhi = "Regjistrimi dështoi. Provo përsëri."; // njofto përdoruesin
+                } // mbyll kushtin e ruajtjes
+                $shto->close(); // mbyll kërkesën e shtimit
+            } // mbyll bllokun e llogarisë së re
+            $kontrollo->close(); // mbyll kërkesën e kontrollit
+        } catch (Throwable $e) { // kap çdo gabim të databazës
+            $mesazhi = "Ndodhi një gabim gjatë regjistrimit. Kontrollo databazën."; // mesazh pa detaje teknike
+        } // mbyll kapjen e gabimit
+    } // mbyll validimin
+} // mbyll përpunimin e formularit
+?> // mbaron PHP
 <!DOCTYPE html> <!-- dokument HTML5 -->
-<html lang="sq"> <!-- tekst ose element i faqes -->
-<head> <!-- koka e dokumentit -->
-    <meta charset="UTF-8"> <!-- të dhëna për shfletuesin -->
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- të dhëna për shfletuesin -->
+<html lang="sq"> <!-- gjuha shqipe -->
+<head> <!-- fillon koka -->
+    <meta charset="UTF-8"> <!-- mbështet ë dhe ç -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- përshtatet në telefon -->
     <title>Regjistrohu | Biblioteka Ime</title> <!-- titulli i skedës -->
-    <link rel="stylesheet" href="style.css"> <!-- lidh stilet ose fontet -->
-<link rel="preconnect" href="https://fonts.googleapis.com"> <!-- lidh stilet ose fontet -->
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet"> <!-- lidh stilet ose fontet -->
-<link rel="stylesheet" href="theme.css?v=1"> <!-- lidh stilet ose fontet -->
-</head> <!-- mbyll elementin head -->
-<body class="auth-page"> <!-- trupi i faqes -->
-<header class="main-nav auth-nav"> <!-- koka e dokumentit -->
-    <a href="index.php" class="brand-mark"> <!-- link -->
-        <img src="images/logo.png" alt="Logo e Bibliotekës Ime"> <!-- fotografi -->
-        <span>Biblioteka <b>Ime</b></span> <!-- tekst i veçuar -->
-    </a> <!-- mbyll elementin a -->
+    <link rel="stylesheet" href="style.css"> <!-- stilet kryesore -->
+<link rel="preconnect" href="https://fonts.googleapis.com"> <!-- përgatit lidhjen me Google Fonts -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet"> <!-- fontet DM Sans dhe Playfair -->
+<link rel="stylesheet" href="theme.css?v=1"> <!-- ngjyrat e temës -->
+</head> <!-- mbaron koka -->
+<body class="auth-page"> <!-- fillon trupi -->
+<header class="main-nav auth-nav"> <!-- shiriti i sipërm -->
+    <a href="index.php" class="brand-mark"> <!-- logoja të çon në ballinë -->
+        <img src="images/logo.png" alt="Logo e Bibliotekës Ime"> <!-- fotografia e logos -->
+        <span>Biblioteka <b>Ime</b></span> <!-- emri i bibliotekës -->
+    </a> <!-- mbyll linkun -->
     <nav class="auth-nav-links"> <!-- menyja -->
-        <a href="index.php">Ballina</a> <!-- link -->
-        <a href="login.php" class="auth-nav-cta">Kyçu</a> <!-- link -->
-    </nav> <!-- mbyll elementin nav -->
-</header> <!-- mbyll elementin header -->
+        <a href="index.php">Ballina</a> <!-- linku i ballinës -->
+        <a href="login.php" class="auth-nav-cta">Kyçu</a> <!-- butoni i kyçjes -->
+    </nav> <!-- mbyll menynë -->
+</header> <!-- mbyll shiritin -->
 
-<main class="auth-layout"> <!-- përmbajtja kryesore -->
-    <section class="auth-intro"> <!-- seksion i faqes -->
-        <span class="section-kicker">BIBLIOTEKA IME · ANËTARËSIM</span> <!-- tekst i veçuar -->
-        <h1>Një llogari.<br><em>Një botë</em> me libra.</h1> <!-- titull -->
-        <p>Krijo llogarinë tënde dhe zbulo koleksionin e bibliotekës, ruaj librat që të interesojnë dhe përcilli huazimet.</p> <!-- paragraf -->
-        <div class="auth-note"><span>✦</span> Regjistrimi i ri krijon automatikisht llogari nxënësi.</div> <!-- kuti përmbajtjeje -->
-        <div class="auth-decoration">READ<br>EXPLORE<br>GROW</div> <!-- kuti përmbajtjeje -->
-    </section> <!-- mbyll elementin section -->
+<main class="auth-layout"> <!-- përmbajtja me dy kolona -->
+    <section class="auth-intro"> <!-- kolona e majtë -->
+        <span class="section-kicker">BIBLIOTEKA IME · ANËTARËSIM</span> <!-- teksti i vogël lart -->
+        <h1>Një llogari.<br><em>Një botë</em> me libra.</h1> <!-- titulli kryesor -->
+        <p>Krijo llogarinë tënde dhe zbulo koleksionin e bibliotekës, ruaj librat që të interesojnë dhe përcilli huazimet.</p> <!-- përshkrimi -->
+        <div class="auth-note"><span>✦</span> Regjistrimi i ri krijon automatikisht llogari nxënësi.</div> <!-- shënim për rolin -->
+        <div class="auth-decoration">READ<br>EXPLORE<br>GROW</div> <!-- dekorim -->
+    </section> <!-- mbyll kolonën e majtë -->
 
-    <section class="auth-form-wrap"> <!-- seksion i faqes -->
-        <form class="auth-form-card" method="POST" action="register.php"> <!-- formular -->
-            <div class="auth-form-heading"> <!-- kuti përmbajtjeje -->
-                <span class="auth-icon">✦</span> <!-- tekst i veçuar -->
-                <div class="section-kicker">FILLIMI I RI</div> <!-- kuti përmbajtjeje -->
-                <h2>Krijo llogari</h2> <!-- titull -->
-                <p>Plotëso të dhënat për t'u bërë pjesë e bibliotekës.</p> <!-- paragraf -->
-            </div> <!-- mbyll elementin div -->
+    <section class="auth-form-wrap"> <!-- kolona e djathtë -->
+        <form class="auth-form-card" method="POST" action="register.php"> <!-- formulari dërgohet me POST -->
+            <div class="auth-form-heading"> <!-- koka e formularit -->
+                <span class="auth-icon">✦</span> <!-- ikona -->
+                <div class="section-kicker">FILLIMI I RI</div> <!-- nëntitulli -->
+                <h2>Krijo llogari</h2> <!-- titulli -->
+                <p>Plotëso të dhënat për t'u bërë pjesë e bibliotekës.</p> <!-- udhëzimi -->
+            </div> <!-- mbyll kokën -->
 
-            <?php if ($mesazhi !== ""): ?> <!-- fillon kodi PHP -->
-                <div class="auth-alert"><?= htmlspecialchars($mesazhi, ENT_QUOTES, 'UTF-8') ?></div> <!-- kuti përmbajtjeje -->
-            <?php endif; ?> <!-- fillon kodi PHP -->
+            <?php if ($mesazhi !== ""): ?> <?php /* nëse ka mesazh */ ?>
+                <div class="auth-alert"><?= htmlspecialchars($mesazhi, ENT_QUOTES, 'UTF-8') ?></div> <!-- shfaq mesazhin e pastruar -->
+            <?php endif; ?> <?php /* mbyll kushtin */ ?>
 
-            <div class="auth-field"> <!-- kuti përmbajtjeje -->
-                <label for="emri">Emri i plotë</label> <!-- etiketë e fushës -->
+            <div class="auth-field"> <!-- blloku i emrit -->
+                <label for="emri">Emri i plotë</label> <!-- etiketa e emrit -->
                 <input type="text" id="emri" name="emri" placeholder="p.sh. Arta Krasniqi"
                        value="<?= htmlspecialchars($emri, ENT_QUOTES, 'UTF-8') ?>"
-                       maxlength="100" autocomplete="name" required> <!-- tekst ose element i faqes -->
-            </div> <!-- mbyll elementin div -->
-            <div class="auth-field"> <!-- kuti përmbajtjeje -->
-                <label for="username">Emri i përdoruesit</label> <!-- etiketë e fushës -->
+                       maxlength="100" autocomplete="name" required> <!-- gjatësia maksimale dhe plotësimi automatik -->
+            </div> <!-- mbyll bllokun -->
+            <div class="auth-field"> <!-- blloku i username-it -->
+                <label for="username">Emri i përdoruesit</label> <!-- etiketa e username-it -->
                 <input type="text" id="username" name="username" placeholder="Zgjedh një username"
                        value="<?= htmlspecialchars($username, ENT_QUOTES, 'UTF-8') ?>"
-                       maxlength="50" autocomplete="username" required> <!-- tekst ose element i faqes -->
-            </div> <!-- mbyll elementin div -->
-            <div class="auth-field"> <!-- kuti përmbajtjeje -->
-                <label for="email">Email</label> <!-- etiketë e fushës -->
+                       maxlength="50" autocomplete="username" required> <!-- kufiri 50 shkronja -->
+            </div> <!-- mbyll bllokun -->
+            <div class="auth-field"> <!-- blloku i email-it -->
+                <label for="email">Email</label> <!-- etiketa e email-it -->
                 <input type="email" id="email" name="email" placeholder="emri@email.com"
                        value="<?= htmlspecialchars($email, ENT_QUOTES, 'UTF-8') ?>"
-                       maxlength="100" autocomplete="email" required> <!-- tekst ose element i faqes -->
-            </div> <!-- mbyll elementin div -->
-            <div class="auth-field"> <!-- kuti përmbajtjeje -->
-                <label for="password">Fjalëkalimi</label> <!-- etiketë e fushës -->
+                       maxlength="100" autocomplete="email" required> <!-- kufiri 100 shkronja -->
+            </div> <!-- mbyll bllokun -->
+            <div class="auth-field"> <!-- blloku i fjalëkalimit -->
+                <label for="password">Fjalëkalimi</label> <!-- etiketa e fjalëkalimit -->
                 <input type="password" id="password" name="password" placeholder="Të paktën 8 karaktere"
-                       minlength="8" autocomplete="new-password" required> <!-- tekst ose element i faqes -->
-                <small>Përdor së paku 8 karaktere.</small> <!-- tekst ose element i faqes -->
-            </div> <!-- mbyll elementin div -->
-            <div class="auth-role"><span>Roli i llogarisë</span><b>NXËNËS</b></div> <!-- kuti përmbajtjeje -->
-            <button type="submit" class="auth-submit">Krijo llogarinë <span>→</span></button> <!-- buton -->
-            <p class="auth-switch">Ke tashmë llogari? <a href="login.php">Kyçu këtu</a></p> <!-- paragraf -->
-        </form> <!-- mbyll elementin form -->
-    </section> <!-- mbyll elementin section -->
-</main> <!-- mbyll elementin main -->
-<footer class="auth-footer">© <?= date("Y") ?> Biblioteka Ime · Të gjitha të drejtat e rezervuara</footer> <!-- fundi i faqes -->
-</body> <!-- mbyll elementin body -->
-</html> <!-- mbyll elementin html -->
+                       minlength="8" autocomplete="new-password" required> <!-- së paku 8 karaktere -->
+                <small>Përdor së paku 8 karaktere.</small> <!-- ndihmë për përdoruesin -->
+            </div> <!-- mbyll bllokun -->
+            <div class="auth-role"><span>Roli i llogarisë</span><b>NXËNËS</b></div> <!-- tregon rolin e llogarisë -->
+            <button type="submit" class="auth-submit">Krijo llogarinë <span>→</span></button> <!-- butoni i regjistrimit -->
+            <p class="auth-switch">Ke tashmë llogari? <a href="login.php">Kyçu këtu</a></p> <!-- link për kyçje -->
+        </form> <!-- mbyll formularin -->
+    </section> <!-- mbyll kolonën -->
+</main> <!-- mbyll përmbajtjen -->
+<footer class="auth-footer">© <?= date("Y") ?> Biblioteka Ime · Të gjitha të drejtat e rezervuara</footer> <!-- fundi i faqes me vitin aktual -->
+</body> <!-- mbaron trupi -->
+</html> <!-- mbaron dokumenti -->
