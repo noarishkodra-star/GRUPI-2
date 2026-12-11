@@ -1,38 +1,12 @@
-<?php
-
-// Kontrollon nëse sesioni nuk është aktiv dhe e fillon atë.
-if (session_status() === PHP_SESSION_NONE) session_start();
-
-// Zbraz të gjitha të dhënat e ruajtura në sesion.
-// Kjo largon informacionin e përdoruesit të kyçur.
-$_SESSION = [];
-
-// Kontrollon nëse sesionet përdorin cookies.
-if (ini_get("session.use_cookies")) {
-
-    // Merr parametrat e cookie-t aktuale të sesionit.
-    $params = session_get_cookie_params();
-
-    // Fshin cookie-n e sesionit duke vendosur kohën e skadimit në të kaluarën.
-    // Përdor të njëjtët parametra si cookie-ja origjinale.
-    setcookie(
-        session_name(),
-        "",
-        time() - 42000,
-        $params["path"],
-        $params["domain"],
-        $params["secure"],
-        $params["httponly"]
-    );
-}
-
-// Shkatërron sesionin aktual dhe përfundon sesionin e përdoruesit.
-session_destroy();
-
-// Ridrejton përdoruesin te faqja e kyçjes.
-header("Location: login.php");
-
-// Ndalon ekzekutimin e mëtejshëm të kodit.
-exit;
-
-?>
+<?php // fillon PHP
+if (session_status() === PHP_SESSION_NONE) session_start(); // nise sesionin nëse duhet
+$_SESSION = []; // fshij të gjitha të dhënat e sesionit
+if (ini_get("session.use_cookies")) { // nëse sesioni përdor cookie
+    $params = session_get_cookie_params(); // merr cilësimet e cookie-t
+    setcookie(session_name(), "", time() - 42000, $params["path"], $params["domain"], $params["secure"], $params["httponly"]); // skado cookie-n që shfletuesi ta fshijë
+} // mbyll kushtin
+// Mbyll sesionin
+session_destroy(); // asgjëso sesionin
+header("Location: login.php"); // kthehu te kyçja
+exit; // ndalo skriptin
+?> <!-- tekst ose element i faqes -->
