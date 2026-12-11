@@ -1,892 +1,890 @@
-<?php
-// Kontrollon nëse sesioni është aktiv; nëse jo, e nis atë.
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 
-// Lidh këtë faqe me databazën përmes skedarit db.php.
-require_once "db.php";
+<?php // fillon kodi PHP
+if (session_status() === PHP_SESSION_NONE) { // menaxhon sesionin e përdoruesit
+    session_start(); // menaxhon sesionin e përdoruesit
+} // mbyll bllokun
 
-/* KONTROLLO KYÇJEN: vetëm përdoruesit e kyçur mund ta hapin këtë faqe. */
-if (!isset($_SESSION["user_id"])) {
-    header("Location: login.php");
-    exit;
-}
+// Lidhja me databazën
+require_once "db.php"; // përfshin skedarin e nevojshëm
+require_once "siguria.php"; // përfshin skedarin e nevojshëm
+csrf_kontrollo(); // mbrojtje CSRF për çdo POST
 
-/* MERR PËRDORUESIN: merret ID-ja nga sesioni dhe kërkohet roli i tij në databazë. */
-$user_id = (int)$_SESSION["user_id"];
+/* KONTROLLO KYÇJEN */
+if (!isset($_SESSION["user_id"])) { // kontrollon kushtin
+    header("Location: login.php"); // ridrejton te faqja tjetër
+    exit; // ndalon skriptin
+} // mbyll bllokun
 
-$stmt = $conn->prepare("SELECT emri, roli FROM users WHERE id = ?");
-$stmt->bind_param("i", $user_id);
-$stmt->execute();
-$perdoruesi = $stmt->get_result()->fetch_assoc();
-$stmt->close();
+/* MERR PËRDORUESIN */
+$user_id = (int)$_SESSION["user_id"]; // vendos vlerën e user_id
 
-if (!$perdoruesi) {
-    session_destroy();
-    header("Location: login.php");
-    exit;
-}
+// Merr emrin dhe rolin e përdoruesit
+$stmt = $conn->prepare("SELECT emri, roli FROM users WHERE id = ?"); // përgatit kërkesën SQL
+$stmt->bind_param("i", $user_id); // lidh vlerat me kërkesën
+$stmt->execute(); // ekzekuton kërkesën
+$perdoruesi = $stmt->get_result()->fetch_assoc(); // lexon rreshtin nga rezultati
+$stmt->close(); // mbyll kërkesën
 
-$emri = $perdoruesi["emri"] ?? "Përdorues";
-$roli = mb_strtolower(trim($perdoruesi["roli"] ?? ""), "UTF-8");
+if (!$perdoruesi) { // kontrollon kushtin
+    // Mbyll sesionin
+    session_destroy(); // menaxhon sesionin e përdoruesit
+    header("Location: login.php"); // ridrejton te faqja tjetër
+    exit; // ndalon skriptin
+} // mbyll bllokun
 
-/* KONTROLLI I ROLEVE: përcaktohet nëse përdoruesi është administrator apo punëtor. */
-$eshteAdmin = in_array($roli, [
-    "administrator",
-    "admin"
-], true);
+$emri = $perdoruesi["emri"] ?? "Përdorues"; // vendos vlerën e emri
+$roli = mb_strtolower(trim($perdoruesi["roli"] ?? ""), "UTF-8"); // vendos vlerën e roli
 
-$eshtePunetor = in_array($roli, [
-    "punetor",
-    "punetor/e",
-    "punëtor",
-    "punëtor/e",
-    "puntor",
-    "puntor/e"
-], true);
+/* KONTROLLI I ROLEVE */
+$eshteAdmin = in_array($roli, [ // vendos vlerën e eshteAdmin
+    "administrator", // instruksion PHP
+    "admin" // instruksion PHP
+], true); // instruksion PHP
 
-if (!$eshteAdmin && !$eshtePunetor) {
-    http_response_code(403);
-    exit("Nuk ke leje për të menaxhuar librat.");
-}
+$eshtePunetor = in_array($roli, [ // vendos vlerën e eshtePunetor
+    "punetor", // instruksion PHP
+    "punetor/e", // instruksion PHP
+    "punëtor", // instruksion PHP
+    "punëtor/e", // instruksion PHP
+    "puntor", // instruksion PHP
+    "puntor/e" // instruksion PHP
+], true); // instruksion PHP
 
-$mesazhi = "";
-$llojiMesazhit = "success";
+if (!$eshteAdmin && !$eshtePunetor) { // kontrollon kushtin
+    http_response_code(403); // instruksion PHP
+    exit("Nuk ke leje për të menaxhuar librat."); // ndalon skriptin
+} // mbyll bllokun
 
-/* SIGURO DOSJEN UPLOADS: krijohet dosja ku ruhen kopertinat, nëse ende nuk ekziston. */
-$dosja = __DIR__ . "/uploads/kopertina/";
+$mesazhi = ""; // vendos vlerën e mesazhi
+$llojiMesazhit = "success"; // vendos vlerën e llojiMesazhit
 
-if (!is_dir($dosja)) {
-    mkdir($dosja, 0755, true);
-}
+/* SIGURO DOSJEN UPLOADS */
+$dosja = __DIR__ . "/uploads/kopertina/"; // vendos vlerën e dosja
 
-/* SIGURIA E TEKSTIT: funksioni h() i pastron tekstet para se të shfaqen në HTML. */
-function h($v) {
-    return htmlspecialchars((string)$v, ENT_QUOTES, "UTF-8");
-}
+if (!is_dir($dosja)) { // kontrollon kushtin
+    mkdir($dosja, 0755, true); // instruksion PHP
+} // mbyll bllokun
 
-/* SHTO LIBËR: përpunon formularin, kontrollon të dhënat dhe ruan librin e ri. */
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto"])) {
+/* SIGURIA E TEKSTIT */
+function h($v) { // funksioni h
+    return htmlspecialchars((string)$v, ENT_QUOTES, "UTF-8"); // kthen rezultatin
+} // mbyll bllokun
 
-    $titulli = trim($_POST["titulli"] ?? "");
-    $autori = trim($_POST["autori"] ?? "");
-    $kategoria = trim($_POST["kategoria"] ?? "");
-    $sasia = (int)($_POST["sasia"] ?? 0);
-    $kopertina = "";
+/* SHTO LIBËR */
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto"])) { // kontrollon kushtin
 
-    if (
-        $titulli === "" ||
-        $autori === "" ||
-        $kategoria === "" ||
-        $sasia < 0
-    ) {
-        $mesazhi = "Plotëso të gjitha fushat saktë.";
-        $llojiMesazhit = "error";
-    } else {
+    $titulli = trim($_POST["titulli"] ?? ""); // vendos vlerën e titulli
+    $autori = trim($_POST["autori"] ?? ""); // vendos vlerën e autori
+    $kategoria = trim($_POST["kategoria"] ?? ""); // vendos vlerën e kategoria
+    $sasia = (int)($_POST["sasia"] ?? 0); // vendos vlerën e sasia
+    $kopertina = ""; // vendos vlerën e kopertina
 
-        $ngarkimiOK = true;
+    if ( // kontrollon kushtin
+        $titulli === "" || // vendos vlerën e titulli
+        $autori === "" || // vendos vlerën e autori
+        $kategoria === "" || // vendos vlerën e kategoria
+        $sasia < 0 // instruksion PHP
+    ) { // instruksion PHP
+        $mesazhi = "Plotëso të gjitha fushat saktë."; // vendos vlerën e mesazhi
+        $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+    } else { // rasti përndryshe
 
-        if (
-            isset($_FILES["kopertina"]) &&
-            $_FILES["kopertina"]["error"] !== UPLOAD_ERR_NO_FILE
-        ) {
-            if ($_FILES["kopertina"]["error"] !== UPLOAD_ERR_OK) {
-                $mesazhi = "Ngarkimi i kopertinës dështoi.";
-                $llojiMesazhit = "error";
-                $ngarkimiOK = false;
-            } else {
-                        // Merr skedarin e përkohshëm dhe kontrollon nëse është vërtet imazh.
-                $tmp = $_FILES["kopertina"]["tmp_name"];
-                $info = getimagesize($tmp);
+        $ngarkimiOK = true; // vendos vlerën e ngarkimiOK
 
-                $mime = $info["mime"] ?? "";
+        if ( // kontrollon kushtin
+            isset($_FILES["kopertina"]) && // instruksion PHP
+            $_FILES["kopertina"]["error"] !== UPLOAD_ERR_NO_FILE // instruksion PHP
+        ) { // instruksion PHP
+            if ($_FILES["kopertina"]["error"] !== UPLOAD_ERR_OK) { // kontrollon kushtin
+                $mesazhi = "Ngarkimi i kopertinës dështoi."; // vendos vlerën e mesazhi
+                $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+                $ngarkimiOK = false; // vendos vlerën e ngarkimiOK
+            } else { // rasti përndryshe
+                $tmp = $_FILES["kopertina"]["tmp_name"]; // vendos vlerën e tmp
+                $info = getimagesize($tmp); // vendos vlerën e info
 
-                // Lejohen vetëm këto formate imazhesh.
-                $lejohen = [
-                    "image/jpeg" => "jpg",
-                    "image/png" => "png",
-                    "image/webp" => "webp"
-                ];
+                $mime = $info["mime"] ?? ""; // vendos vlerën e mime
 
-                if (!$info || !isset($lejohen[$mime])) {
-                    $mesazhi = "Kopertina duhet të jetë JPG, PNG ose WEBP.";
-                    $llojiMesazhit = "error";
-                    $ngarkimiOK = false;
+                $lejohen = [ // vendos vlerën e lejohen
+                    "image/jpeg" => "jpg", // çift çelës dhe vlerë
+                    "image/png" => "png", // çift çelës dhe vlerë
+                    "image/webp" => "webp" // çift çelës dhe vlerë
+                ]; // mbyll bllokun
 
-                } elseif ($_FILES["kopertina"]["size"] > 3 * 1024 * 1024) {
-                    $mesazhi = "Kopertina nuk duhet të jetë më e madhe se 3 MB.";
-                    $llojiMesazhit = "error";
-                    $ngarkimiOK = false;
+                if (!$info || !isset($lejohen[$mime])) { // kontrollon kushtin
+                    $mesazhi = "Kopertina duhet të jetë JPG, PNG ose WEBP."; // vendos vlerën e mesazhi
+                    $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+                    $ngarkimiOK = false; // vendos vlerën e ngarkimiOK
 
-                } else {
-                    // Gjeneron emër unik që të mos mbishkruhen kopertinat e tjera.
-                    $emriSkedarit = "libri_" .
-                        bin2hex(random_bytes(8)) . "." .
-                        $lejohen[$mime];
+                } elseif ($_FILES["kopertina"]["size"] > 3 * 1024 * 1024) { // kontrollon kushtin tjetër
+                    $mesazhi = "Kopertina nuk duhet të jetë më e madhe se 3 MB."; // vendos vlerën e mesazhi
+                    $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+                    $ngarkimiOK = false; // vendos vlerën e ngarkimiOK
 
-                    if (move_uploaded_file($tmp, $dosja . $emriSkedarit)) {
-                        $kopertina = "uploads/kopertina/" . $emriSkedarit;
-                    } else {
-                        $mesazhi = "Nuk u ruajt kopertina.";
-                        $llojiMesazhit = "error";
-                        $ngarkimiOK = false;
-                    }
-                }
-            }
-        }
+                } else { // rasti përndryshe
+                    $emriSkedarit = "libri_" . // vendos vlerën e emriSkedarit
+                        bin2hex(random_bytes(8)) . "." . // instruksion PHP
+                        $lejohen[$mime]; // instruksion PHP
 
-        if ($ngarkimiOK) {
-            // Ruajtja e të dhënave të librit në tabelën books.
-            $stmt = $conn->prepare(
+                    // Ruaj kopertinën në server
+                    if (move_uploaded_file($tmp, $dosja . $emriSkedarit)) { // kontrollon kushtin
+                        $kopertina = "uploads/kopertina/" . $emriSkedarit; // vendos vlerën e kopertina
+                    } else { // rasti përndryshe
+                        $mesazhi = "Nuk u ruajt kopertina."; // vendos vlerën e mesazhi
+                        $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+                        $ngarkimiOK = false; // vendos vlerën e ngarkimiOK
+                    } // mbyll bllokun
+                } // mbyll bllokun
+            } // mbyll bllokun
+        } // mbyll bllokun
+
+        if ($ngarkimiOK) { // kontrollon kushtin
+            $stmt = $conn->prepare( // përgatit kërkesën SQL
                 "INSERT INTO books
                 (titulli, autori, kategoria, sasia, kopertina)
-                VALUES (?, ?, ?, ?, ?)"
-            );
+                VALUES (?, ?, ?, ?, ?)" // instruksion PHP
+            ); // mbyll bllokun
 
-            if ($stmt) {
-                $stmt->bind_param(
-                    "sssis",
-                    $titulli,
-                    $autori,
-                    $kategoria,
-                    $sasia,
-                    $kopertina
-                );
+            if ($stmt) { // kontrollon kushtin
+                $stmt->bind_param( // lidh vlerat me kërkesën
+                    "sssis", // instruksion PHP
+                    $titulli, // instruksion PHP
+                    $autori, // instruksion PHP
+                    $kategoria, // instruksion PHP
+                    $sasia, // instruksion PHP
+                    $kopertina // instruksion PHP
+                ); // mbyll bllokun
 
-                if ($stmt->execute()) {
-                    $mesazhi = "Libri u shtua me sukses!";
-                } else {
-                    $mesazhi = "Gabim gjatë ruajtjes: " . $stmt->error;
-                    $llojiMesazhit = "error";
-                }
+                if ($stmt->execute()) { // ekzekuton kërkesën
+                    $mesazhi = "Libri u shtua me sukses!"; // vendos vlerën e mesazhi
+                } else { // rasti përndryshe
+                    $mesazhi = "Gabim gjatë ruajtjes: " . $stmt->error; // vendos vlerën e mesazhi
+                    $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+                } // mbyll bllokun
 
-                $stmt->close();
-            } else {
-                $mesazhi = "Gabim gjatë përgatitjes së kërkesës.";
-                $llojiMesazhit = "error";
-            }
-        }
-    }
-}
+                $stmt->close(); // mbyll kërkesën
+            } else { // rasti përndryshe
+                $mesazhi = "Gabim gjatë përgatitjes së kërkesës."; // vendos vlerën e mesazhi
+                $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+            } // mbyll bllokun
+        } // mbyll bllokun
+    } // mbyll bllokun
+} // mbyll bllokun
 
-/* NDRYSHO LIBËR: merr të dhënat e ndryshuara dhe përditëson librin sipas ID-së. */
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ndrysho"])) {
+/* NDRYSHO LIBËR */
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["ndrysho"])) { // kontrollon kushtin
 
-    $id = (int)($_POST["id"] ?? 0);
-    $titulli = trim($_POST["titulli"] ?? "");
-    $autori = trim($_POST["autori"] ?? "");
-    $kategoria = trim($_POST["kategoria"] ?? "");
-    $sasia = (int)($_POST["sasia"] ?? 0);
+    $id = (int)($_POST["id"] ?? 0); // vendos vlerën e id
+    $titulli = trim($_POST["titulli"] ?? ""); // vendos vlerën e titulli
+    $autori = trim($_POST["autori"] ?? ""); // vendos vlerën e autori
+    $kategoria = trim($_POST["kategoria"] ?? ""); // vendos vlerën e kategoria
+    $sasia = (int)($_POST["sasia"] ?? 0); // vendos vlerën e sasia
 
-    if (
-        $id <= 0 ||
-        $titulli === "" ||
-        $autori === "" ||
-        $kategoria === "" ||
-        $sasia < 0
-    ) {
-        $mesazhi = "Të dhënat e librit nuk janë të sakta.";
-        $llojiMesazhit = "error";
-    } else {
-        // Përditëson titullin, autorin, kategorinë dhe sasinë e librit.
-        $stmt = $conn->prepare(
+    if ( // kontrollon kushtin
+        $id <= 0 || // instruksion PHP
+        $titulli === "" || // vendos vlerën e titulli
+        $autori === "" || // vendos vlerën e autori
+        $kategoria === "" || // vendos vlerën e kategoria
+        $sasia < 0 // instruksion PHP
+    ) { // instruksion PHP
+        $mesazhi = "Të dhënat e librit nuk janë të sakta."; // vendos vlerën e mesazhi
+        $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+    } else { // rasti përndryshe
+        $stmt = $conn->prepare( // përgatit kërkesën SQL
             "UPDATE books
              SET titulli = ?, autori = ?, kategoria = ?, sasia = ?
-             WHERE id = ?"
-        );
+             WHERE id = ?" // kushti i filtrimit
+        ); // mbyll bllokun
 
-        $stmt->bind_param(
-            "sssii",
-            $titulli,
-            $autori,
-            $kategoria,
-            $sasia,
-            $id
-        );
+        $stmt->bind_param( // lidh vlerat me kërkesën
+            "sssii", // instruksion PHP
+            $titulli, // instruksion PHP
+            $autori, // instruksion PHP
+            $kategoria, // instruksion PHP
+            $sasia, // instruksion PHP
+            $id // instruksion PHP
+        ); // mbyll bllokun
 
-        if ($stmt->execute() && $stmt->affected_rows >= 0) {
-            $mesazhi = "Libri u ndryshua me sukses!";
-        } else {
-            $mesazhi = "Gabim gjatë ndryshimit të librit.";
-            $llojiMesazhit = "error";
-        }
+        if ($stmt->execute() && $stmt->affected_rows >= 0) { // ekzekuton kërkesën
+            $mesazhi = "Libri u ndryshua me sukses!"; // vendos vlerën e mesazhi
+        } else { // rasti përndryshe
+            $mesazhi = "Gabim gjatë ndryshimit të librit."; // vendos vlerën e mesazhi
+            $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+        } // mbyll bllokun
 
-        $stmt->close();
-    }
-}
+        $stmt->close(); // mbyll kërkesën
+    } // mbyll bllokun
+} // mbyll bllokun
 
-/* FSHI LIBËR - VETËM ADMINISTRATORI: kontrollon lejet, huazimet aktive dhe pastaj e fshin librin. */
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["fshij"])) {
+/* FSHI LIBËR - VETËM ADMINISTRATORI */
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["fshij"])) { // kontrollon kushtin
 
-    if (!$eshteAdmin) {
-        http_response_code(403);
-        exit("Vetëm administratori mund të fshijë libra.");
-    }
+    if (!$eshteAdmin) { // kontrollon kushtin
+        http_response_code(403); // instruksion PHP
+        exit("Vetëm administratori mund të fshijë libra."); // ndalon skriptin
+    } // mbyll bllokun
 
-    $id = (int)($_POST["id"] ?? 0);
+    $id = (int)($_POST["id"] ?? 0); // vendos vlerën e id
 
-    if ($id > 0) {
-        $stmt = $conn->prepare(
-            "SELECT kopertina FROM books WHERE id = ?"
-        );
+    if ($id > 0) { // kontrollon kushtin
+        $stmt = $conn->prepare( // përgatit kërkesën SQL
+            "SELECT kopertina FROM books WHERE id = ?" // lexon të dhëna nga databaza
+        ); // mbyll bllokun
 
-        $stmt->bind_param("i", $id);
-        $stmt->execute();
-        $libri = $stmt->get_result()->fetch_assoc();
-        $stmt->close();
+        $stmt->bind_param("i", $id); // lidh vlerat me kërkesën
+        $stmt->execute(); // ekzekuton kërkesën
+        $libri = $stmt->get_result()->fetch_assoc(); // lexon rreshtin nga rezultati
+        $stmt->close(); // mbyll kërkesën
 
-        if ($libri) {
-            // Kontrollon nëse libri ka huazime që ende nuk janë kthyer.
-            $stmt = $conn->prepare(
+        if ($libri) { // kontrollon kushtin
+            $stmt = $conn->prepare( // përgatit kërkesën SQL
                 "SELECT COUNT(*) AS total
                  FROM borrowings
-                 WHERE book_id = ? AND statusi <> 'kthyer'"
-            );
+                 WHERE book_id = ? AND statusi <> 'kthyer'" // kushti i filtrimit
+            ); // mbyll bllokun
 
-            $stmt->bind_param("i", $id);
-            $stmt->execute();
+            $stmt->bind_param("i", $id); // lidh vlerat me kërkesën
+            $stmt->execute(); // ekzekuton kërkesën
 
-            $aktiv = (int)(
-                $stmt->get_result()->fetch_assoc()["total"] ?? 0
-            );
+            $aktiv = (int)( // vendos vlerën e aktiv
+                $stmt->get_result()->fetch_assoc()["total"] ?? 0 // lexon rreshtin nga rezultati
+            ); // mbyll bllokun
 
-            $stmt->close();
+            $stmt->close(); // mbyll kërkesën
 
-            if ($aktiv > 0) {
-                $mesazhi = "Ky libër ka huazime aktive dhe nuk mund të fshihet.";
-                $llojiMesazhit = "error";
-            } else {
-                // Nëse nuk ka huazime aktive, fshihet regjistrimi i librit.
-                $stmt = $conn->prepare(
-                    "DELETE FROM books WHERE id = ?"
-                );
+            if ($aktiv > 0) { // kontrollon kushtin
+                $mesazhi = "Ky libër ka huazime aktive dhe nuk mund të fshihet."; // vendos vlerën e mesazhi
+                $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+            } else { // rasti përndryshe
+                $stmt = $conn->prepare( // përgatit kërkesën SQL
+                    "DELETE FROM books WHERE id = ?" // fshin të dhëna
+                ); // mbyll bllokun
 
-                $stmt->bind_param("i", $id);
+                $stmt->bind_param("i", $id); // lidh vlerat me kërkesën
 
-                if ($stmt->execute() && $stmt->affected_rows > 0) {
-                    if (!empty($libri["kopertina"])) {
-                        $rruga = __DIR__ . "/" . $libri["kopertina"];
+                // Databaza mund ta refuzojë fshirjen kur libri ka histori huazimesh
+                try { $uFshi = $stmt->execute() && $stmt->affected_rows > 0; } // ekzekuton kërkesën
+                catch (mysqli_sql_exception $e) { $uFshi = false; } // kap gabimin
 
-                        if (is_file($rruga)) {
-                            unlink($rruga);
-                        }
-                    }
+                if ($uFshi) { // kontrollon kushtin
+                    if (!empty($libri["kopertina"])) { // kontrollon kushtin
+                        $rruga = __DIR__ . "/" . $libri["kopertina"]; // vendos vlerën e rruga
 
-                    $mesazhi = "Libri u fshi me sukses!";
-                } else {
-                    $mesazhi = "Libri nuk mund të fshihet.";
-                    $llojiMesazhit = "error";
-                }
+                        if (is_file($rruga)) { // kontrollon kushtin
+                            unlink($rruga); // instruksion PHP
+                        } // mbyll bllokun
+                    } // mbyll bllokun
 
-                $stmt->close();
-            }
-        } else {
-            $mesazhi = "Libri nuk u gjet.";
-            $llojiMesazhit = "error";
-        }
-    }
-}
+                    $mesazhi = "Libri u fshi me sukses!"; // vendos vlerën e mesazhi
+                } else { // rasti përndryshe
+                    $mesazhi = "Libri nuk mund të fshihet."; // vendos vlerën e mesazhi
+                    $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+                } // mbyll bllokun
+
+                $stmt->close(); // mbyll kërkesën
+            } // mbyll bllokun
+        } else { // rasti përndryshe
+            $mesazhi = "Libri nuk u gjet."; // vendos vlerën e mesazhi
+            $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+        } // mbyll bllokun
+    } // mbyll bllokun
+} // mbyll bllokun
 
 
-/* SHTO KOLEKSIONIN FILLESTAR: shton librat që mungojnë dhe nuk krijon kopje të dyfishta. */
-if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto_koleksion"])) {
-    if (!$eshteAdmin) {
-        http_response_code(403);
-        exit("Vetëm administratori mund të shtojë koleksionin fillestar.");
-    }
-    // Lista fillestare e librave: çdo rresht përmban titullin, autorin, kategorinë, sasinë dhe kopertinën.
-    $koleksioni = [
-        ["Kronikë në gur","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_01.svg"],
-        ["Prilli i thyer","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_02.svg"],
-        ["Gjenerali i ushtrisë së vdekur","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_03.svg"],
-        ["Lahuta e Malcis","Gjergj Fishta","Klasikë",2,"uploads/kopertina/koleksion_04.svg"],
-        ["Bagëti e Bujqësi","Naim Frashëri","Poezi",2,"uploads/kopertina/koleksion_05.svg"],
-        ["The Little Prince","Antoine de Saint-Exupéry","Fantazi",2,"uploads/kopertina/koleksion_06.svg"],
-        ["Harry Potter and the Philosopher's Stone","J. K. Rowling","Fantazi",3,"uploads/kopertina/koleksion_07.svg"],
-        ["The Hobbit","J. R. R. Tolkien","Fantazi",2,"uploads/kopertina/koleksion_08.svg"],
-        ["Pride and Prejudice","Jane Austen","Romantikë",2,"uploads/kopertina/koleksion_09.svg"],
-        ["Jane Eyre","Charlotte Brontë","Romantikë",2,"uploads/kopertina/koleksion_10.svg"],
-        ["Romeo and Juliet","William Shakespeare","Romantikë",2,"uploads/kopertina/koleksion_11.svg"],
-        ["The Alchemist","Paulo Coelho","Roman",2,"uploads/kopertina/koleksion_12.svg"],
-        ["Atomic Habits","James Clear","Zhvillim personal",2,"uploads/kopertina/koleksion_13.svg"],
-        ["The 7 Habits of Highly Effective People","Stephen R. Covey","Zhvillim personal",1,"uploads/kopertina/koleksion_14.svg"],
-        ["A Brief History of Time","Stephen Hawking","Shkencë",1,"uploads/kopertina/koleksion_15.svg"],
-        ["The Diary of a Young Girl","Anne Frank","Biografi",2,"uploads/kopertina/koleksion_16.svg"],
-        ["Momo","Michael Ende","Fantazi",2,"uploads/kopertina/koleksion_17.svg"],
-        ["Emil und die Detektive","Erich Kästner","Aventurë",1,"uploads/kopertina/koleksion_18.svg"],
-        ["Pallati i ëndrrave","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_19.svg"],
-        ["Kështjella","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_20.svg"],
-        ["Sikur t'isha djalë","Haki Stërmilli","Roman",2,"uploads/kopertina/koleksion_21.svg"],
-        ["Lumi i vdekur","Jakov Xoxa","Roman",2,"uploads/kopertina/koleksion_22.svg"],
-        ["Njeriu me top","Dritëro Agolli","Roman",2,"uploads/kopertina/koleksion_23.svg"],
-        ["Andrra e jetës","Ndre Mjeda","Poezi",2,"uploads/kopertina/koleksion_24.svg"],
-        ["Vargjet e lira","Migjeni","Poezi",2,"uploads/kopertina/koleksion_25.svg"],
-        ["To Kill a Mockingbird","Harper Lee","Klasikë",2,"uploads/kopertina/koleksion_26.svg"],
-        ["1984","George Orwell","Klasikë",2,"uploads/kopertina/koleksion_27.svg"],
-        ["Animal Farm","George Orwell","Klasikë",2,"uploads/kopertina/koleksion_28.svg"],
-        ["The Great Gatsby","F. Scott Fitzgerald","Klasikë",2,"uploads/kopertina/koleksion_29.svg"],
-        ["Wuthering Heights","Emily Brontë","Romantikë",2,"uploads/kopertina/koleksion_30.svg"],
-        ["Emma","Jane Austen","Romantikë",2,"uploads/kopertina/koleksion_31.svg"],
-        ["The Lion, the Witch and the Wardrobe","C. S. Lewis","Fantazi",2,"uploads/kopertina/koleksion_32.svg"],
-        ["Alice's Adventures in Wonderland","Lewis Carroll","Fantazi",2,"uploads/kopertina/koleksion_33.svg"],
-        ["Treasure Island","Robert Louis Stevenson","Aventurë",2,"uploads/kopertina/koleksion_34.svg"],
-        ["Robinson Crusoe","Daniel Defoe","Aventurë",2,"uploads/kopertina/koleksion_35.svg"],
-        ["The Adventures of Tom Sawyer","Mark Twain","Aventurë",2,"uploads/kopertina/koleksion_36.svg"],
-        ["Around the World in Eighty Days","Jules Verne","Aventurë",2,"uploads/kopertina/koleksion_37.svg"],
-        ["Cosmos","Carl Sagan","Shkencë",2,"uploads/kopertina/koleksion_38.svg"],
-        ["The Selfish Gene","Richard Dawkins","Shkencë",2,"uploads/kopertina/koleksion_39.svg"],
-        ["Long Walk to Freedom","Nelson Mandela","Biografi",2,"uploads/kopertina/koleksion_40.svg"],
-        ["Steve Jobs","Walter Isaacson","Biografi",2,"uploads/kopertina/koleksion_41.svg"],
-        ["Mindset","Carol S. Dweck","Zhvillim personal",2,"uploads/kopertina/koleksion_42.svg"],
-        ["Die Verwandlung","Franz Kafka","Klasikë",2,"uploads/kopertina/koleksion_43.svg"],
-        ["Faust","Johann Wolfgang von Goethe","Klasikë",2,"uploads/kopertina/koleksion_44.svg"],
-        ["Die unendliche Geschichte","Michael Ende","Fantazi",2,"uploads/kopertina/koleksion_45.svg"],
-        ["Tintenherz","Cornelia Funke","Fantazi",2,"uploads/kopertina/koleksion_46.svg"],
-        ["Siddhartha","Hermann Hesse","Roman",2,"uploads/kopertina/koleksion_47.svg"],
-        ["Der Vorleser","Bernhard Schlink","Roman",2,"uploads/kopertina/koleksion_48.svg"],
-        ["Das fliegende Klassenzimmer","Erich Kästner","Aventurë",2,"uploads/kopertina/koleksion_49.svg"],
-        ["Die Leiden des jungen Werthers","Johann Wolfgang von Goethe","Romantikë",2,"uploads/kopertina/koleksion_50.svg"],
-        ["Kush e solli Doruntinën","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_51.svg"],
-        ["Persuasion","Jane Austen","Romantikë",2,"uploads/kopertina/koleksion_52.svg"],
-        ["Eragon","Christopher Paolini","Fantazi",2,"uploads/kopertina/koleksion_53.svg"],
-        ["The Call of the Wild","Jack London","Aventurë",2,"uploads/kopertina/koleksion_54.svg"],
-        ["Don Quixote","Miguel de Cervantes","Klasikë",2,"uploads/kopertina/koleksion_55.svg"],
-        ["Lulet e verës","Naim Frashëri","Poezi",2,"uploads/kopertina/koleksion_56.svg"],
-        ["On the Origin of Species","Charles Darwin","Shkencë",2,"uploads/kopertina/koleksion_57.svg"],
-        ["Becoming","Michelle Obama","Biografi",2,"uploads/kopertina/koleksion_58.svg"],
-        ["How to Win Friends and Influence People","Dale Carnegie","Zhvillim personal",2,"uploads/kopertina/koleksion_59.svg"]
-    ];
-    $shtuar = 0;
-    try {
-        $kontrollo = $conn->prepare("SELECT id FROM books WHERE titulli = ? LIMIT 1");
-        $shto = $conn->prepare("INSERT INTO books (titulli, autori, kategoria, sasia, kopertina) VALUES (?, ?, ?, ?, ?)");
-        // Kontrollon secilin titull dhe e shton vetëm nëse nuk gjendet në databazë.
-        foreach ($koleksioni as $item) {
-            [$titulliSeed,$autoriSeed,$kategoriSeed,$sasiaSeed,$coverSeed] = $item;
-            $kontrollo->bind_param("s", $titulliSeed);
-            $kontrollo->execute();
-            if ($kontrollo->get_result()->num_rows === 0) {
-                $shto->bind_param("sssis", $titulliSeed, $autoriSeed, $kategoriSeed, $sasiaSeed, $coverSeed);
-                if ($shto->execute()) $shtuar++;
-            }
-        }
-        // Plotëson kopertinat për librat ekzistues kur fusha e kopertinës është bosh ose ka URL të vjetër.
-        $ndrysho = $conn->prepare("UPDATE books SET kopertina = ? WHERE titulli = ? AND (kopertina IS NULL OR kopertina = '' OR kopertina LIKE 'https://covers.openlibrary.org/%')");
-        foreach ($koleksioni as $item) {
-            $ndrysho->bind_param("ss", $item[4], $item[0]);
-            $ndrysho->execute();
-        }
-        $ndrysho->close();
-        $kontrollo->close();
-        $shto->close();
-        $mesazhi = "Koleksioni u kontrollua. U shtuan $shtuar libra të rinj; titujt ekzistues u ruajtën.";
-    } catch (Throwable $e) {
-        $mesazhi = "Nuk u shtua koleksioni. Kontrollo strukturën e tabelës books.";
-        $llojiMesazhit = "error";
-    }
-}
+/* SHTO KOLEKSIONIN FILLESTAR - ekzekutohet vetëm për titujt që mungojnë */
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["shto_koleksion"])) { // kontrollon kushtin
+    if (!$eshteAdmin) { // kontrollon kushtin
+        http_response_code(403); // instruksion PHP
+        exit("Vetëm administratori mund të shtojë koleksionin fillestar."); // ndalon skriptin
+    } // mbyll bllokun
+    // Koleksioni fillestar i librave
+    $koleksioni = [ // vendos vlerën e koleksioni
+        ["Kronikë në gur","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_01.svg"], // element i listës
+        ["Prilli i thyer","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_02.svg"], // element i listës
+        ["Gjenerali i ushtrisë së vdekur","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_03.svg"], // element i listës
+        ["Lahuta e Malcis","Gjergj Fishta","Klasikë",2,"uploads/kopertina/koleksion_04.svg"], // element i listës
+        ["Bagëti e Bujqësi","Naim Frashëri","Poezi",2,"uploads/kopertina/koleksion_05.svg"], // element i listës
+        ["The Little Prince","Antoine de Saint-Exupéry","Fantazi",2,"uploads/kopertina/koleksion_06.svg"], // element i listës
+        ["Harry Potter and the Philosopher's Stone","J. K. Rowling","Fantazi",3,"uploads/kopertina/koleksion_07.svg"], // element i listës
+        ["The Hobbit","J. R. R. Tolkien","Fantazi",2,"uploads/kopertina/koleksion_08.svg"], // element i listës
+        ["Pride and Prejudice","Jane Austen","Romantikë",2,"uploads/kopertina/koleksion_09.svg"], // element i listës
+        ["Jane Eyre","Charlotte Brontë","Romantikë",2,"uploads/kopertina/koleksion_10.svg"], // element i listës
+        ["Romeo and Juliet","William Shakespeare","Romantikë",2,"uploads/kopertina/koleksion_11.svg"], // element i listës
+        ["The Alchemist","Paulo Coelho","Roman",2,"uploads/kopertina/koleksion_12.svg"], // element i listës
+        ["Atomic Habits","James Clear","Zhvillim personal",2,"uploads/kopertina/koleksion_13.svg"], // element i listës
+        ["The 7 Habits of Highly Effective People","Stephen R. Covey","Zhvillim personal",1,"uploads/kopertina/koleksion_14.svg"], // element i listës
+        ["A Brief History of Time","Stephen Hawking","Shkencë",1,"uploads/kopertina/koleksion_15.svg"], // element i listës
+        ["The Diary of a Young Girl","Anne Frank","Biografi",2,"uploads/kopertina/koleksion_16.svg"], // element i listës
+        ["Momo","Michael Ende","Fantazi",2,"uploads/kopertina/koleksion_17.svg"], // element i listës
+        ["Emil und die Detektive","Erich Kästner","Aventurë",1,"uploads/kopertina/koleksion_18.svg"], // element i listës
+        ["Pallati i ëndrrave","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_19.svg"], // element i listës
+        ["Kështjella","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_20.svg"], // element i listës
+        ["Sikur t'isha djalë","Haki Stërmilli","Roman",2,"uploads/kopertina/koleksion_21.svg"], // element i listës
+        ["Lumi i vdekur","Jakov Xoxa","Roman",2,"uploads/kopertina/koleksion_22.svg"], // element i listës
+        ["Njeriu me top","Dritëro Agolli","Roman",2,"uploads/kopertina/koleksion_23.svg"], // element i listës
+        ["Andrra e jetës","Ndre Mjeda","Poezi",2,"uploads/kopertina/koleksion_24.svg"], // element i listës
+        ["Vargjet e lira","Migjeni","Poezi",2,"uploads/kopertina/koleksion_25.svg"], // element i listës
+        ["To Kill a Mockingbird","Harper Lee","Klasikë",2,"uploads/kopertina/koleksion_26.svg"], // element i listës
+        ["1984","George Orwell","Klasikë",2,"uploads/kopertina/koleksion_27.svg"], // element i listës
+        ["Animal Farm","George Orwell","Klasikë",2,"uploads/kopertina/koleksion_28.svg"], // element i listës
+        ["The Great Gatsby","F. Scott Fitzgerald","Klasikë",2,"uploads/kopertina/koleksion_29.svg"], // element i listës
+        ["Wuthering Heights","Emily Brontë","Romantikë",2,"uploads/kopertina/koleksion_30.svg"], // element i listës
+        ["Emma","Jane Austen","Romantikë",2,"uploads/kopertina/koleksion_31.svg"], // element i listës
+        ["The Lion, the Witch and the Wardrobe","C. S. Lewis","Fantazi",2,"uploads/kopertina/koleksion_32.svg"], // element i listës
+        ["Alice's Adventures in Wonderland","Lewis Carroll","Fantazi",2,"uploads/kopertina/koleksion_33.svg"], // element i listës
+        ["Treasure Island","Robert Louis Stevenson","Aventurë",2,"uploads/kopertina/koleksion_34.svg"], // element i listës
+        ["Robinson Crusoe","Daniel Defoe","Aventurë",2,"uploads/kopertina/koleksion_35.svg"], // element i listës
+        ["The Adventures of Tom Sawyer","Mark Twain","Aventurë",2,"uploads/kopertina/koleksion_36.svg"], // element i listës
+        ["Around the World in Eighty Days","Jules Verne","Aventurë",2,"uploads/kopertina/koleksion_37.svg"], // element i listës
+        ["Cosmos","Carl Sagan","Shkencë",2,"uploads/kopertina/koleksion_38.svg"], // element i listës
+        ["The Selfish Gene","Richard Dawkins","Shkencë",2,"uploads/kopertina/koleksion_39.svg"], // element i listës
+        ["Long Walk to Freedom","Nelson Mandela","Biografi",2,"uploads/kopertina/koleksion_40.svg"], // element i listës
+        ["Steve Jobs","Walter Isaacson","Biografi",2,"uploads/kopertina/koleksion_41.svg"], // element i listës
+        ["Mindset","Carol S. Dweck","Zhvillim personal",2,"uploads/kopertina/koleksion_42.svg"], // element i listës
+        ["Die Verwandlung","Franz Kafka","Klasikë",2,"uploads/kopertina/koleksion_43.svg"], // element i listës
+        ["Faust","Johann Wolfgang von Goethe","Klasikë",2,"uploads/kopertina/koleksion_44.svg"], // element i listës
+        ["Die unendliche Geschichte","Michael Ende","Fantazi",2,"uploads/kopertina/koleksion_45.svg"], // element i listës
+        ["Tintenherz","Cornelia Funke","Fantazi",2,"uploads/kopertina/koleksion_46.svg"], // element i listës
+        ["Siddhartha","Hermann Hesse","Roman",2,"uploads/kopertina/koleksion_47.svg"], // element i listës
+        ["Der Vorleser","Bernhard Schlink","Roman",2,"uploads/kopertina/koleksion_48.svg"], // element i listës
+        ["Das fliegende Klassenzimmer","Erich Kästner","Aventurë",2,"uploads/kopertina/koleksion_49.svg"], // element i listës
+        ["Die Leiden des jungen Werthers","Johann Wolfgang von Goethe","Romantikë",2,"uploads/kopertina/koleksion_50.svg"], // element i listës
+        ["Kush e solli Doruntinën","Ismail Kadare","Roman",2,"uploads/kopertina/koleksion_51.svg"], // element i listës
+        ["Persuasion","Jane Austen","Romantikë",2,"uploads/kopertina/koleksion_52.svg"], // element i listës
+        ["Eragon","Christopher Paolini","Fantazi",2,"uploads/kopertina/koleksion_53.svg"], // element i listës
+        ["The Call of the Wild","Jack London","Aventurë",2,"uploads/kopertina/koleksion_54.svg"], // element i listës
+        ["Don Quixote","Miguel de Cervantes","Klasikë",2,"uploads/kopertina/koleksion_55.svg"], // element i listës
+        ["Lulet e verës","Naim Frashëri","Poezi",2,"uploads/kopertina/koleksion_56.svg"], // element i listës
+        ["On the Origin of Species","Charles Darwin","Shkencë",2,"uploads/kopertina/koleksion_57.svg"], // element i listës
+        ["Becoming","Michelle Obama","Biografi",2,"uploads/kopertina/koleksion_58.svg"], // element i listës
+        ["How to Win Friends and Influence People","Dale Carnegie","Zhvillim personal",2,"uploads/kopertina/koleksion_59.svg"] // element i listës
+    ]; // mbyll bllokun
+    $shtuar = 0; // vendos vlerën e shtuar
+    try { // provon veprimin
+        $kontrollo = $conn->prepare("SELECT id FROM books WHERE titulli = ? LIMIT 1"); // përgatit kërkesën SQL
+        $shto = $conn->prepare("INSERT INTO books (titulli, autori, kategoria, sasia, kopertina) VALUES (?, ?, ?, ?, ?)"); // përgatit kërkesën SQL
+        foreach ($koleksioni as $item) { // përsërit për çdo element
+            [$titulliSeed,$autoriSeed,$kategoriSeed,$sasiaSeed,$coverSeed] = $item; // element i listës
+            $kontrollo->bind_param("s", $titulliSeed); // lidh vlerat me kërkesën
+            $kontrollo->execute(); // ekzekuton kërkesën
+            if ($kontrollo->get_result()->num_rows === 0) { // kontrollon kushtin
+                $shto->bind_param("sssis", $titulliSeed, $autoriSeed, $kategoriSeed, $sasiaSeed, $coverSeed); // lidh vlerat me kërkesën
+                if ($shto->execute()) $shtuar++; // ekzekuton kërkesën
+            } // mbyll bllokun
+        } // mbyll bllokun
+        $ndrysho = $conn->prepare("UPDATE books SET kopertina = ? WHERE titulli = ? AND (kopertina IS NULL OR kopertina = '' OR kopertina LIKE 'https://covers.openlibrary.org/%')"); // përgatit kërkesën SQL
+        foreach ($koleksioni as $item) { // përsërit për çdo element
+            $ndrysho->bind_param("ss", $item[4], $item[0]); // lidh vlerat me kërkesën
+            $ndrysho->execute(); // ekzekuton kërkesën
+        } // mbyll bllokun
+        $ndrysho->close(); // mbyll kërkesën
+        $kontrollo->close(); // mbyll kërkesën
+        $shto->close(); // mbyll kërkesën
+        $mesazhi = "Koleksioni u kontrollua. U shtuan $shtuar libra të rinj; titujt ekzistues u ruajtën."; // vendos vlerën e mesazhi
+    } catch (Throwable $e) { // kap gabimin
+        $mesazhi = "Nuk u shtua koleksioni. Kontrollo strukturën e tabelës books."; // vendos vlerën e mesazhi
+        $llojiMesazhit = "error"; // vendos vlerën e llojiMesazhit
+    } // mbyll bllokun
+} // mbyll bllokun
 
-/* KËRKIMI: kërkon libra sipas titullit, autorit ose kategorisë. */
-$kerko = trim($_GET["kerko"] ?? "");
+/* KËRKIMI */
+$kerko = trim($_GET["kerko"] ?? ""); // vendos vlerën e kerko
 
-if ($kerko !== "") {
-    $like = "%" . $kerko . "%";
+if ($kerko !== "") { // kontrollon kushtin
+    $like = "%" . $kerko . "%"; // vendos vlerën e like
 
-    $stmt = $conn->prepare(
+    $stmt = $conn->prepare( // përgatit kërkesën SQL
         "SELECT id, titulli, autori, kategoria, sasia, kopertina
          FROM books
          WHERE titulli LIKE ?
          OR autori LIKE ?
          OR kategoria LIKE ?
-         ORDER BY id DESC"
-    );
+         ORDER BY id DESC" // renditja
+    ); // mbyll bllokun
 
-    $stmt->bind_param("sss", $like, $like, $like);
+    $stmt->bind_param("sss", $like, $like, $like); // lidh vlerat me kërkesën
 
-} else {
-    $stmt = $conn->prepare(
+} else { // rasti përndryshe
+    $stmt = $conn->prepare( // përgatit kërkesën SQL
         "SELECT id, titulli, autori, kategoria, sasia, kopertina
          FROM books
-         ORDER BY id DESC"
-    );
-}
-
-$stmt->execute();
-$librat = $stmt->get_result();
-?>
-
-<!DOCTYPE html>
-<html lang="sq">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Menaxho librat | Biblioteka Ime</title>
-
-<style>
-/* CSS: rregullat e paraqitjes për faqen, formularët, kartelat dhe butonat. */
-* {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
-    font-family: Arial, sans-serif;
-}
-
-body {
-    background: #f3f6fb;
-    color: #102442;
-}
-
-header {
-    background: linear-gradient(120deg, #102442, #173f70);
-    padding: 18px 5%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 15px;
-    border-bottom: 4px solid #d8b66a;
-}
-
-.logo {
-    color: white;
-    font-size: 23px;
-    font-weight: bold;
-}
-
-.logo span {
-    color: #d8b66a;
-}
-
-nav {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-nav a {
-    color: #102442;
-    background: #d8b66a;
-    text-decoration: none;
-    padding: 10px 15px;
-    border-radius: 8px;
-    font-weight: bold;
-}
-
-nav a:hover {
-    background: #f0d58b;
-}
-
-.container {
-    width: 92%;
-    max-width: 1200px;
-    margin: 35px auto;
-}
-
-.heading {
-    margin-bottom: 25px;
-}
-
-.heading h1 {
-    font-size: 29px;
-    margin-bottom: 8px;
-}
-
-.heading p {
-    color: #68778a;
-}
-
-.panel {
-    background: white;
-    padding: 25px;
-    border-radius: 15px;
-    box-shadow: 0 5px 20px rgba(0,0,0,.06);
-    margin-bottom: 30px;
-}
-
-.panel h2 {
-    margin-bottom: 20px;
-}
-
-.form-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 16px;
-}
-
-.field {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.field label {
-    font-weight: bold;
-    font-size: 14px;
-}
-
-.field input {
-    width: 100%;
-    padding: 12px;
-    border: 1px solid #d5deea;
-    border-radius: 8px;
-    outline: none;
-}
-
-.field input:focus {
-    border-color: #28649b;
-}
-
-.full {
-    grid-column: 1 / -1;
-}
-
-.btn {
-    display: inline-block;
-    border: none;
-    border-radius: 8px;
-    padding: 11px 17px;
-    font-weight: bold;
-    cursor: pointer;
-    text-decoration: none;
-    transition: .2s;
-}
-
-.btn-gold {
-    background: #d8b66a;
-    color: #102442;
-}
-
-.btn-gold:hover {
-    background: #c6a04b;
-}
-
-.btn-blue {
-    background: #173f70;
-    color: white;
-}
-
-.btn-blue:hover {
-    background: #28649b;
-}
-
-.btn-red {
-    background: #c83e4d;
-    color: white;
-}
-
-.btn-red:hover {
-    background: #a92e3b;
-}
-
-.message {
-    padding: 14px 17px;
-    border-radius: 9px;
-    margin-bottom: 22px;
-    font-weight: bold;
-}
-
-.success {
-    background: #e4f7eb;
-    color: #176536;
-}
-
-.error {
-    background: #fde8e8;
-    color: #a32626;
-}
-
-.search {
-    display: flex;
-    gap: 10px;
-    margin-bottom: 22px;
-}
-
-.search input {
-    flex: 1;
-    min-width: 0;
-    padding: 12px;
-    border: 1px solid #d5deea;
-    border-radius: 8px;
-}
-
-.books {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-    gap: 20px;
-}
-
-.book {
-    background: white;
-    border: 1px solid #e1e7ef;
-    border-radius: 14px;
-    overflow: hidden;
-    box-shadow: 0 5px 17px rgba(0,0,0,.05);
-}
-
-.cover {
-    height: 230px;
-    background: #eaf0f7;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-}
-
-.cover img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-}
-
-.no-cover {
-    color: #718096;
-    font-size: 45px;
-}
-
-.book-info {
-    padding: 18px;
-}
-
-.book-info h3 {
-    margin-bottom: 9px;
-    font-size: 18px;
-}
-
-.book-info p {
-    color: #68778a;
-    font-size: 14px;
-    margin-bottom: 7px;
-}
-
-.book-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 15px;
-    flex-wrap: wrap;
-}
-
-.book-actions form {
-    margin: 0;
-}
-
-.empty {
-    background: white;
-    padding: 30px;
-    border-radius: 12px;
-    text-align: center;
-    color: #68778a;
-    grid-column: 1 / -1;
-}
-
-@media(max-width: 650px) {
-    header {
-        justify-content: center;
-        text-align: center;
-    }
-
-    nav {
-        justify-content: center;
-    }
-
-    .form-grid {
-        grid-template-columns: 1fr;
-    }
-
-    .full {
-        grid-column: auto;
-    }
-
-    .search {
-        flex-direction: column;
-    }
-
-    .heading h1 {
-        font-size: 24px;
-    }
-}
-
-/* Pamja përfundimtare: këto rregulla mbishkruajnë disa stile më sipër për dizajn të unifikuar. */
-body{font-family:Inter,'DM Sans',Arial,sans-serif!important;background:#f5f3ed!important;color:#172235!important;line-height:1.6}
-header{background:rgba(21,28,44,.98)!important;border:0!important;border-bottom:1px solid rgba(201,180,122,.35)!important;padding:14px clamp(20px,6vw,90px)!important;min-height:82px;box-shadow:0 8px 28px rgba(0,0,0,.12)}
-.logo{color:#c9b47a!important;font-size:15px!important;letter-spacing:.14em}
-.logo span{color:#f4f1e9!important}
-nav a{background:transparent!important;color:#e8e8e4!important;border:1px solid transparent;border-radius:4px!important;font-size:12px;padding:10px 13px!important}
-nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;border-color:rgba(201,180,122,.25)}
-.container{max-width:1240px;margin:48px auto!important}
-.heading{padding:36px 40px;border-radius:8px;background:linear-gradient(115deg,#151c2c,#203b4a);color:#f4f1e9;box-shadow:0 18px 45px rgba(18,31,48,.12)}
-.heading h1{font-family:'Playfair Display',Georgia,serif;font-size:clamp(30px,4vw,46px);color:#f4f1e9}
-.heading p{color:#c0c9d1}
-.panel{border:1px solid #e5e2d9!important;border-radius:8px!important;box-shadow:0 12px 35px rgba(18,31,48,.06)!important;padding:28px!important}
-.panel h2{font-family:'Playfair Display',Georgia,serif;color:#172235}
-.field label{font-size:12px;letter-spacing:.04em;color:#465266}
-.field input,.search input{border:1px solid #d9d8d1!important;border-radius:4px!important;background:#fff;padding:13px!important}
-.field input:focus,.search input:focus{border-color:#1fa8a8!important;outline:2px solid rgba(31,168,168,.12)}
-.btn{border-radius:4px!important;padding:12px 18px!important}
-.btn-gold{background:#c9b47a!important;color:#172235!important}
-.btn-gold:hover{background:#ddc994!important}
-.btn-blue{background:#1fa8a8!important;color:#102331!important}
-.btn-blue:hover{background:#53c7c4!important}
-.btn-red{background:#a9444e!important}
-.books{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important;gap:18px!important}
-.book{border:1px solid #e5e2d9!important;border-radius:7px!important;box-shadow:0 10px 28px rgba(18,31,48,.06)!important}
-.cover{height:250px!important;background:#eeece5!important}
-.cover img{object-fit:contain!important;padding:10px}
-.book-info h3{font-family:'Playfair Display',Georgia,serif}
-.seed-panel{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:#202d42!important;color:#f4f1e9}
-.seed-panel h2{color:#f4f1e9}
-.seed-panel p{color:#bdc5ce;font-size:13px}
-.message{border-radius:5px}
-@media(max-width:650px){.heading{padding:25px 22px}.container{margin:25px auto!important}header{justify-content:space-between!important}}
-
-</style>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="theme.css?v=1">
-</head>
-
-<body>
-
-<!-- HEADER: logoja e bibliotekës dhe lidhjet kryesore të navigimit. -->
-<header>
-    <div class="logo">📚 Biblioteka <span>Ime</span></div>
-
-    <nav>
-        <a href="dashboard.php">Paneli</a>
-        <a href="explorimilibrat.php">Eksploro librat</a>
-        <a href="logout.php">Dil</a>
-    </nav>
-</header>
-
-<!-- MAIN: përmbajtja kryesore e faqes së menaxhimit të librave. -->
-<main class="container">
-
-    <div class="heading">
-        <h1>📚 Menaxhimi i librave</h1>
-        <p>
-            Përshëndetje, <?= h($emri) ?>!
-            Këtu mund t'i menaxhosh librat e bibliotekës.
-        </p>
-        <p>
-            Roli: <?= $eshteAdmin ? "Administrator" : "Punëtor" ?>
-        </p>
-    </div>
-
-    <?php if ($mesazhi !== ""): ?>
-        <div class="message <?= $llojiMesazhit === "error" ? "error" : "success" ?>">
-            <?= h($mesazhi) ?>
-        </div>
-    <?php endif; ?>
-
-    <!-- Formulari për shtimin e një libri të ri në databazë. -->
-    <section class="panel">
-        <h2>➕ Shto libër të ri</h2>
-
-        <form method="POST" enctype="multipart/form-data">
-            <div class="form-grid">
-
-                <div class="field">
-                    <label>Titulli i librit</label>
-                    <input type="text" name="titulli" required maxlength="255">
-                </div>
-
-                <div class="field">
-                    <label>Autori</label>
-                    <input type="text" name="autori" required maxlength="255">
-                </div>
-
-                <div class="field">
-                    <label>Kategoria</label>
-                    <input type="text" name="kategoria" required maxlength="150">
-                </div>
-
-                <div class="field">
-                    <label>Sasia</label>
-                    <input type="number" name="sasia" min="0" value="1" required>
-                </div>
-
-                <div class="field full">
-                    <label>Kopertina (JPG, PNG ose WEBP)</label>
-                    <input type="file" name="kopertina" accept=".jpg,.jpeg,.png,.webp">
-                </div>
-
-                <div class="full">
-                    <button type="submit" name="shto" class="btn btn-gold">
-                        + Shto librin
-                    </button>
-                </div>
-
-            </div>
-        </form>
-    </section>
-
-    <?php if ($eshteAdmin): ?>
-    <section class="panel seed-panel">
-        <div><h2>✦ Koleksioni fillestar</h2><p>Shto libra shqip, anglisht dhe gjermanisht me kopertina. Titujt që ekzistojnë nuk dublikohen.</p></div>
-        <form method="POST" onsubmit="return confirm('Të shtohen librat e koleksionit fillestar?');">
-            <button type="submit" name="shto_koleksion" class="btn btn-gold">+ Shto 59 libra</button>
-        </form>
-    </section>
-    <?php endif; ?>
-
-    <!-- Lista e librave: këtu shfaqen rezultatet e kërkimit ose të gjithë librat. -->
-    <section class="panel">
-        <h2>📖 Librat e bibliotekës</h2>
-
-        <form method="GET" class="search">
+         ORDER BY id DESC" // renditja
+    ); // mbyll bllokun
+} // mbyll bllokun
+
+$stmt->execute(); // ekzekuton kërkesën
+$librat = $stmt->get_result(); // vendos vlerën e librat
+?> <!-- tekst ose element i faqes -->
+
+<!DOCTYPE html> <!-- dokument HTML5 -->
+<html lang="sq"> <!-- tekst ose element i faqes -->
+<head> <!-- koka e dokumentit -->
+<meta charset="UTF-8"> <!-- të dhëna për shfletuesin -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0"> <!-- të dhëna për shfletuesin -->
+<title>Menaxho librat | Biblioteka Ime</title> <!-- titulli i skedës -->
+
+<style> /* fillojnë stilet */
+* { /* stil për * */
+    margin: 0; /* hapësira jashtë */
+    padding: 0; /* hapësira brenda */
+    box-sizing: border-box; /* veti e stilit */
+    font-family: Arial, sans-serif; /* shkronjat */
+} /* mbyll rregullin */
+
+body { /* stil për body */
+    background: #f3f6fb; /* sfondi */
+    color: #102442; /* ngjyra e tekstit */
+} /* mbyll rregullin */
+
+header { /* stil për header */
+    background: linear-gradient(120deg, #102442, #173f70); /* sfondi */
+    padding: 18px 5%; /* hapësira brenda */
+    display: flex; /* mënyra e shfaqjes */
+    justify-content: space-between; /* veti e stilit */
+    align-items: center; /* veti e stilit */
+    flex-wrap: wrap; /* rreshtimi */
+    gap: 15px; /* veti e stilit */
+    border-bottom: 4px solid #d8b66a; /* korniza */
+} /* mbyll rregullin */
+
+.logo { /* stil për .logo */
+    color: white; /* ngjyra e tekstit */
+    font-size: 23px; /* shkronjat */
+    font-weight: bold; /* shkronjat */
+} /* mbyll rregullin */
+
+.logo span { /* stil për .logo span */
+    color: #d8b66a; /* ngjyra e tekstit */
+} /* mbyll rregullin */
+
+nav { /* stil për nav */
+    display: flex; /* mënyra e shfaqjes */
+    gap: 10px; /* veti e stilit */
+    flex-wrap: wrap; /* rreshtimi */
+} /* mbyll rregullin */
+
+nav a { /* stil për nav a */
+    color: #102442; /* ngjyra e tekstit */
+    background: #d8b66a; /* sfondi */
+    text-decoration: none; /* stili i tekstit */
+    padding: 10px 15px; /* hapësira brenda */
+    border-radius: 8px; /* korniza */
+    font-weight: bold; /* shkronjat */
+} /* mbyll rregullin */
+
+nav a:hover { /* stil për nav a:hover */
+    background: #f0d58b; /* sfondi */
+} /* mbyll rregullin */
+
+.container { /* stil për .container */
+    width: 92%; /* gjerësia */
+    max-width: 1200px; /* veti e stilit */
+    margin: 35px auto; /* hapësira jashtë */
+} /* mbyll rregullin */
+
+.heading { /* stil për .heading */
+    margin-bottom: 25px; /* hapësira jashtë */
+} /* mbyll rregullin */
+
+.heading h1 { /* stil për .heading h1 */
+    font-size: 29px; /* shkronjat */
+    margin-bottom: 8px; /* hapësira jashtë */
+} /* mbyll rregullin */
+
+.heading p { /* stil për .heading p */
+    color: #68778a; /* ngjyra e tekstit */
+} /* mbyll rregullin */
+
+.panel { /* stil për .panel */
+    background: white; /* sfondi */
+    padding: 25px; /* hapësira brenda */
+    border-radius: 15px; /* korniza */
+    box-shadow: 0 5px 20px rgba(0,0,0,.06); /* hija */
+    margin-bottom: 30px; /* hapësira jashtë */
+} /* mbyll rregullin */
+
+.panel h2 { /* stil për .panel h2 */
+    margin-bottom: 20px; /* hapësira jashtë */
+} /* mbyll rregullin */
+
+.form-grid { /* stil për .form-grid */
+    display: grid; /* mënyra e shfaqjes */
+    grid-template-columns: repeat(2, 1fr); /* rrjeta */
+    gap: 16px; /* veti e stilit */
+} /* mbyll rregullin */
+
+.field { /* stil për .field */
+    display: flex; /* mënyra e shfaqjes */
+    flex-direction: column; /* rreshtimi */
+    gap: 8px; /* veti e stilit */
+} /* mbyll rregullin */
+
+.field label { /* stil për .field label */
+    font-weight: bold; /* shkronjat */
+    font-size: 14px; /* shkronjat */
+} /* mbyll rregullin */
+
+.field input { /* stil për .field input */
+    width: 100%; /* gjerësia */
+    padding: 12px; /* hapësira brenda */
+    border: 1px solid #d5deea; /* korniza */
+    border-radius: 8px; /* korniza */
+    outline: none; /* veti e stilit */
+} /* mbyll rregullin */
+
+.field input:focus { /* stil për .field input:focus */
+    border-color: #28649b; /* korniza */
+} /* mbyll rregullin */
+
+.full { /* stil për .full */
+    grid-column: 1 / -1; /* rrjeta */
+} /* mbyll rregullin */
+
+.btn { /* stil për .btn */
+    display: inline-block; /* mënyra e shfaqjes */
+    border: none; /* korniza */
+    border-radius: 8px; /* korniza */
+    padding: 11px 17px; /* hapësira brenda */
+    font-weight: bold; /* shkronjat */
+    cursor: pointer; /* veti e stilit */
+    text-decoration: none; /* stili i tekstit */
+    transition: .2s; /* animimi */
+} /* mbyll rregullin */
+
+.btn-gold { /* stil për .btn-gold */
+    background: #d8b66a; /* sfondi */
+    color: #102442; /* ngjyra e tekstit */
+} /* mbyll rregullin */
+
+.btn-gold:hover { /* stil për .btn-gold:hover */
+    background: #c6a04b; /* sfondi */
+} /* mbyll rregullin */
+
+.btn-blue { /* stil për .btn-blue */
+    background: #173f70; /* sfondi */
+    color: white; /* ngjyra e tekstit */
+} /* mbyll rregullin */
+
+.btn-blue:hover { /* stil për .btn-blue:hover */
+    background: #28649b; /* sfondi */
+} /* mbyll rregullin */
+
+.btn-red { /* stil për .btn-red */
+    background: #c83e4d; /* sfondi */
+    color: white; /* ngjyra e tekstit */
+} /* mbyll rregullin */
+
+.btn-red:hover { /* stil për .btn-red:hover */
+    background: #a92e3b; /* sfondi */
+} /* mbyll rregullin */
+
+.message { /* stil për .message */
+    padding: 14px 17px; /* hapësira brenda */
+    border-radius: 9px; /* korniza */
+    margin-bottom: 22px; /* hapësira jashtë */
+    font-weight: bold; /* shkronjat */
+} /* mbyll rregullin */
+
+.success { /* stil për .success */
+    background: #e4f7eb; /* sfondi */
+    color: #176536; /* ngjyra e tekstit */
+} /* mbyll rregullin */
+
+.error { /* stil për .error */
+    background: #fde8e8; /* sfondi */
+    color: #a32626; /* ngjyra e tekstit */
+} /* mbyll rregullin */
+
+.search { /* stil për .search */
+    display: flex; /* mënyra e shfaqjes */
+    gap: 10px; /* veti e stilit */
+    margin-bottom: 22px; /* hapësira jashtë */
+} /* mbyll rregullin */
+
+.search input { /* stil për .search input */
+    flex: 1; /* rreshtimi */
+    min-width: 0; /* veti e stilit */
+    padding: 12px; /* hapësira brenda */
+    border: 1px solid #d5deea; /* korniza */
+    border-radius: 8px; /* korniza */
+} /* mbyll rregullin */
+
+.books { /* stil për .books */
+    display: grid; /* mënyra e shfaqjes */
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); /* rrjeta */
+    gap: 20px; /* veti e stilit */
+} /* mbyll rregullin */
+
+.book { /* stil për .book */
+    background: white; /* sfondi */
+    border: 1px solid #e1e7ef; /* korniza */
+    border-radius: 14px; /* korniza */
+    overflow: hidden; /* veti e stilit */
+    box-shadow: 0 5px 17px rgba(0,0,0,.05); /* hija */
+} /* mbyll rregullin */
+
+.cover { /* stil për .cover */
+    height: 230px; /* lartësia */
+    background: #eaf0f7; /* sfondi */
+    display: flex; /* mënyra e shfaqjes */
+    align-items: center; /* veti e stilit */
+    justify-content: center; /* veti e stilit */
+    overflow: hidden; /* veti e stilit */
+} /* mbyll rregullin */
+
+.cover img { /* stil për .cover img */
+    width: 100%; /* gjerësia */
+    height: 100%; /* lartësia */
+    object-fit: contain; /* veti e stilit */
+} /* mbyll rregullin */
+
+.no-cover { /* stil për .no-cover */
+    color: #718096; /* ngjyra e tekstit */
+    font-size: 45px; /* shkronjat */
+} /* mbyll rregullin */
+
+.book-info { /* stil për .book-info */
+    padding: 18px; /* hapësira brenda */
+} /* mbyll rregullin */
+
+.book-info h3 { /* stil për .book-info h3 */
+    margin-bottom: 9px; /* hapësira jashtë */
+    font-size: 18px; /* shkronjat */
+} /* mbyll rregullin */
+
+.book-info p { /* stil për .book-info p */
+    color: #68778a; /* ngjyra e tekstit */
+    font-size: 14px; /* shkronjat */
+    margin-bottom: 7px; /* hapësira jashtë */
+} /* mbyll rregullin */
+
+.book-actions { /* stil për .book-actions */
+    display: flex; /* mënyra e shfaqjes */
+    gap: 8px; /* veti e stilit */
+    margin-top: 15px; /* hapësira jashtë */
+    flex-wrap: wrap; /* rreshtimi */
+} /* mbyll rregullin */
+
+.book-actions form { /* stil për .book-actions form */
+    margin: 0; /* hapësira jashtë */
+} /* mbyll rregullin */
+
+.empty { /* stil për .empty */
+    background: white; /* sfondi */
+    padding: 30px; /* hapësira brenda */
+    border-radius: 12px; /* korniza */
+    text-align: center; /* stili i tekstit */
+    color: #68778a; /* ngjyra e tekstit */
+    grid-column: 1 / -1; /* rrjeta */
+} /* mbyll rregullin */
+
+@media(max-width: 650px) { /* stile sipas madhësisë së ekranit */
+    header { /* stil për header */
+        justify-content: center; /* veti e stilit */
+        text-align: center; /* stili i tekstit */
+    } /* mbyll rregullin */
+
+    nav { /* stil për nav */
+        justify-content: center; /* veti e stilit */
+    } /* mbyll rregullin */
+
+    .form-grid { /* stil për .form-grid */
+        grid-template-columns: 1fr; /* rrjeta */
+    } /* mbyll rregullin */
+
+    .full { /* stil për .full */
+        grid-column: auto; /* rrjeta */
+    } /* mbyll rregullin */
+
+    .search { /* stil për .search */
+        flex-direction: column; /* rreshtimi */
+    } /* mbyll rregullin */
+
+    .heading h1 { /* stil për .heading h1 */
+        font-size: 24px; /* shkronjat */
+    } /* mbyll rregullin */
+} /* mbyll rregullin */
+
+/* Biblioteka Ime — pamje e unifikuar */
+body{font-family:Inter,'DM Sans',Arial,sans-serif!important;background:#f5f3ed!important;color:#172235!important;line-height:1.6} /* stil për body */
+header{background:rgba(21,28,44,.98)!important;border:0!important;border-bottom:1px solid rgba(201,180,122,.35)!important;padding:14px clamp(20px,6vw,90px)!important;min-height:82px;box-shadow:0 8px 28px rgba(0,0,0,.12)} /* stil për header */
+.logo{color:#c9b47a!important;font-size:15px!important;letter-spacing:.14em} /* stil për .logo */
+.logo span{color:#f4f1e9!important} /* stil për .logo span */
+nav a{background:transparent!important;color:#e8e8e4!important;border:1px solid transparent;border-radius:4px!important;font-size:12px;padding:10px 13px!important} /* stil për nav a */
+nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;border-color:rgba(201,180,122,.25)} /* stil për nav a:hover */
+.container{max-width:1240px;margin:48px auto!important} /* stil për .container */
+.heading{padding:36px 40px;border-radius:8px;background:linear-gradient(115deg,#151c2c,#203b4a);color:#f4f1e9;box-shadow:0 18px 45px rgba(18,31,48,.12)} /* stil për .heading */
+.heading h1{font-family:'Playfair Display',Georgia,serif;font-size:clamp(30px,4vw,46px);color:#f4f1e9} /* stil për .heading h1 */
+.heading p{color:#c0c9d1} /* stil për .heading p */
+.panel{border:1px solid #e5e2d9!important;border-radius:8px!important;box-shadow:0 12px 35px rgba(18,31,48,.06)!important;padding:28px!important} /* stil për .panel */
+.panel h2{font-family:'Playfair Display',Georgia,serif;color:#172235} /* stil për .panel h2 */
+.field label{font-size:12px;letter-spacing:.04em;color:#465266} /* stil për .field label */
+.field input,.search input{border:1px solid #d9d8d1!important;border-radius:4px!important;background:#fff;padding:13px!important} /* stil për .field input,.search input */
+.field input:focus,.search input:focus{border-color:#1fa8a8!important;outline:2px solid rgba(31,168,168,.12)} /* stil për .field input:focus,.search input:focus */
+.btn{border-radius:4px!important;padding:12px 18px!important} /* stil për .btn */
+.btn-gold{background:#c9b47a!important;color:#172235!important} /* stil për .btn-gold */
+.btn-gold:hover{background:#ddc994!important} /* stil për .btn-gold:hover */
+.btn-blue{background:#1fa8a8!important;color:#102331!important} /* stil për .btn-blue */
+.btn-blue:hover{background:#53c7c4!important} /* stil për .btn-blue:hover */
+.btn-red{background:#a9444e!important} /* stil për .btn-red */
+.books{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important;gap:18px!important} /* stil për .books */
+.book{border:1px solid #e5e2d9!important;border-radius:7px!important;box-shadow:0 10px 28px rgba(18,31,48,.06)!important} /* stil për .book */
+.cover{height:250px!important;background:#eeece5!important} /* stil për .cover */
+.cover img{object-fit:contain!important;padding:10px} /* stil për .cover img */
+.book-info h3{font-family:'Playfair Display',Georgia,serif} /* stil për .book-info h3 */
+.seed-panel{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;background:#202d42!important;color:#f4f1e9} /* stil për .seed-panel */
+.seed-panel h2{color:#f4f1e9} /* stil për .seed-panel h2 */
+.seed-panel p{color:#bdc5ce;font-size:13px} /* stil për .seed-panel p */
+.message{border-radius:5px} /* stil për .message */
+@media(max-width:650px){.heading{padding:25px 22px}.container{margin:25px auto!important}header{justify-content:space-between!important}} /* stile sipas madhësisë së ekranit */
+
+</style> <!-- mbyll elementin style -->
+<link rel="preconnect" href="https://fonts.googleapis.com"> <!-- lidh stilet ose fontet -->
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet"> <!-- lidh stilet ose fontet -->
+<link rel="stylesheet" href="theme.css?v=1"> <!-- lidh stilet ose fontet -->
+</head> <!-- mbyll elementin head -->
+
+<body> <!-- trupi i faqes -->
+
+<header> <!-- koka e dokumentit -->
+    <div class="logo">📚 Biblioteka <span>Ime</span></div> <!-- kuti përmbajtjeje -->
+
+    <nav> <!-- menyja -->
+        <a href="dashboard.php">Paneli</a> <!-- link -->
+        <a href="explorimilibrat.php">Eksploro librat</a> <!-- link -->
+        <a href="logout.php">Dil</a> <!-- link -->
+    </nav> <!-- mbyll elementin nav -->
+</header> <!-- mbyll elementin header -->
+
+<main class="container"> <!-- përmbajtja kryesore -->
+
+    <div class="heading"> <!-- kuti përmbajtjeje -->
+        <h1>📚 Menaxhimi i librave</h1> <!-- titull -->
+        <p> <!-- paragraf -->
+            Përshëndetje, <?= h($emri) ?>! <!-- tekst ose element i faqes -->
+            Këtu mund t'i menaxhosh librat e bibliotekës. <!-- tekst ose element i faqes -->
+        </p> <!-- mbyll elementin p -->
+        <p> <!-- paragraf -->
+            Roli: <?= $eshteAdmin ? "Administrator" : "Punëtor" ?> <!-- tekst ose element i faqes -->
+        </p> <!-- mbyll elementin p -->
+    </div> <!-- mbyll elementin div -->
+
+    <?php if ($mesazhi !== ""): ?> <!-- fillon kodi PHP -->
+        <div class="message <?= $llojiMesazhit === "error" ? "error" : "success" ?>"> <!-- kuti përmbajtjeje -->
+            <?= h($mesazhi) ?> <!-- tekst ose element i faqes -->
+        </div> <!-- mbyll elementin div -->
+    <?php endif; ?> <!-- fillon kodi PHP -->
+
+    <!-- SHTO LIBËR -->
+    <section class="panel"> <!-- seksion i faqes -->
+        <h2>➕ Shto libër të ri</h2> <!-- titull -->
+
+        <form method="POST" enctype="multipart/form-data"> <!-- formular -->
+<?= csrf_fusha() ?> <!-- tekst ose element i faqes -->
+            <div class="form-grid"> <!-- kuti përmbajtjeje -->
+
+                <div class="field"> <!-- kuti përmbajtjeje -->
+                    <label>Titulli i librit</label> <!-- etiketë e fushës -->
+                    <input type="text" name="titulli" required maxlength="255"> <!-- fushë për të dhëna -->
+                </div> <!-- mbyll elementin div -->
+
+                <div class="field"> <!-- kuti përmbajtjeje -->
+                    <label>Autori</label> <!-- etiketë e fushës -->
+                    <input type="text" name="autori" required maxlength="255"> <!-- fushë për të dhëna -->
+                </div> <!-- mbyll elementin div -->
+
+                <div class="field"> <!-- kuti përmbajtjeje -->
+                    <label>Kategoria</label> <!-- etiketë e fushës -->
+                    <input type="text" name="kategoria" list="kategorite" required maxlength="150"> <!-- fushë për të dhëna -->
+                </div> <!-- mbyll elementin div -->
+
+                <div class="field"> <!-- kuti përmbajtjeje -->
+                    <label>Sasia</label> <!-- etiketë e fushës -->
+                    <input type="number" name="sasia" min="0" value="1" required> <!-- fushë për të dhëna -->
+                </div> <!-- mbyll elementin div -->
+
+                <div class="field full"> <!-- kuti përmbajtjeje -->
+                    <label>Kopertina (JPG, PNG ose WEBP)</label> <!-- etiketë e fushës -->
+                    <input type="file" name="kopertina" accept=".jpg,.jpeg,.png,.webp"> <!-- fushë për të dhëna -->
+                </div> <!-- mbyll elementin div -->
+
+                <div class="full"> <!-- kuti përmbajtjeje -->
+                    <button type="submit" name="shto" class="btn btn-gold"> <!-- buton -->
+                        + Shto librin <!-- tekst ose element i faqes -->
+                    </button> <!-- mbyll elementin button -->
+                </div> <!-- mbyll elementin div -->
+
+            </div> <!-- mbyll elementin div -->
+        </form> <!-- mbyll elementin form -->
+    </section> <!-- mbyll elementin section -->
+
+    <?php if ($eshteAdmin): ?> <!-- fillon kodi PHP -->
+    <section class="panel seed-panel"> <!-- seksion i faqes -->
+        <div><h2>✦ Koleksioni fillestar</h2><p>Shto libra shqip, anglisht dhe gjermanisht me kopertina. Titujt që ekzistojnë nuk dublikohen.</p></div> <!-- titull -->
+        <form method="POST" onsubmit="return confirm('Të shtohen librat e koleksionit fillestar?');"> <!-- formular -->
+<?= csrf_fusha() ?> <!-- tekst ose element i faqes -->
+            <button type="submit" name="shto_koleksion" class="btn btn-gold">+ Shto 59 libra</button> <!-- buton -->
+        </form> <!-- mbyll elementin form -->
+    </section> <!-- mbyll elementin section -->
+    <?php endif; ?> <!-- fillon kodi PHP -->
+
+    <!-- LISTA E LIBRAVE -->
+    <section class="panel"> <!-- seksion i faqes -->
+        <h2>📖 Librat e bibliotekës</h2> <!-- titull -->
+
+        <form method="GET" class="search"> <!-- formular -->
             <input
                 type="text"
                 name="kerko"
                 placeholder="Kërko sipas titullit, autorit ose kategorisë..."
                 value="<?= h($kerko) ?>"
-            >
+            > <!-- tekst ose element i faqes -->
 
-            <button type="submit" class="btn btn-blue">Kërko</button>
-            <a href="book.php" class="btn btn-gold">Pastro</a>
-        </form>
+            <button type="submit" class="btn btn-blue">Kërko</button> <!-- buton -->
+            <a href="book.php" class="btn btn-gold">Pastro</a> <!-- link -->
+        </form> <!-- mbyll elementin form -->
 
-        <div class="books">
+        <div class="books"> <!-- kuti përmbajtjeje -->
 
-            <?php if ($librat->num_rows > 0): ?>
+            <?php if ($librat->num_rows > 0): ?> <!-- fillon kodi PHP -->
 
-                <?php while ($libri = $librat->fetch_assoc()): ?>
+                <?php while ($libri = $librat->fetch_assoc()): ?> <!-- fillon kodi PHP -->
 
-                    <article class="book">
+                    <article class="book"> <!-- kartë përmbajtjeje -->
 
-                        <div class="cover">
-                            <?php
-                            // Kontrollon rrugën e kopertinës dhe nëse ajo është URL apo skedar lokal.
-                            $kop = trim($libri["kopertina"] ?? "");
-                            $kopPath = __DIR__ . "/" . $kop;
-                            $kopEshteUrl = filter_var($kop, FILTER_VALIDATE_URL) && in_array(parse_url($kop, PHP_URL_SCHEME), ["http", "https"], true);
-                            ?>
+                        <div class="cover"> <!-- kuti përmbajtjeje -->
+                            <?php // fillon kodi PHP
+                            $kop = trim($libri["kopertina"] ?? ""); // vendos vlerën e kop
+                            $kopPath = __DIR__ . "/" . $kop; // vendos vlerën e kopPath
+                            $kopEshteUrl = filter_var($kop, FILTER_VALIDATE_URL) && in_array(parse_url($kop, PHP_URL_SCHEME), ["http", "https"], true); // vendos vlerën e kopEshteUrl
+                            ?> <!-- tekst ose element i faqes -->
 
-                            <?php if ($kop !== "" && ($kopEshteUrl || is_file($kopPath))): ?>
-                                <img src="<?= h($kop) ?>" alt="Kopertina e librit" onerror="this.style.display='none';">
-                            <?php else: ?>
-                                <div class="no-cover">📚</div>
-                            <?php endif; ?>
-                        </div>
+                            <?php if ($kop !== "" && ($kopEshteUrl || is_file($kopPath))): ?> <!-- fillon kodi PHP -->
+                                <img src="<?= h($kop) ?>" alt="Kopertina e librit" onerror="this.style.display='none';"> <!-- fotografi -->
+                            <?php else: ?> <!-- fillon kodi PHP -->
+                                <div class="no-cover">📚</div> <!-- kuti përmbajtjeje -->
+                            <?php endif; ?> <!-- fillon kodi PHP -->
+                        </div> <!-- mbyll elementin div -->
 
-                        <div class="book-info">
-                            <h3><?= h($libri["titulli"]) ?></h3>
+                        <div class="book-info"> <!-- kuti përmbajtjeje -->
+                            <h3><?= h($libri["titulli"]) ?></h3> <!-- titull -->
 
-                            <p>
-                                <strong>Autori:</strong>
-                                <?= h($libri["autori"]) ?>
-                            </p>
+                            <p> <!-- paragraf -->
+                                <strong>Autori:</strong> <!-- tekst ose element i faqes -->
+                                <?= h($libri["autori"]) ?> <!-- tekst ose element i faqes -->
+                            </p> <!-- mbyll elementin p -->
 
-                            <p>
-                                <strong>Kategoria:</strong>
-                                <?= h($libri["kategoria"]) ?>
-                            </p>
+                            <p> <!-- paragraf -->
+                                <strong>Kategoria:</strong> <!-- tekst ose element i faqes -->
+                                <?= h($libri["kategoria"]) ?> <!-- tekst ose element i faqes -->
+                            </p> <!-- mbyll elementin p -->
 
-                            <p>
-                                <strong>Sasia:</strong>
-                                <?= (int)$libri["sasia"] ?>
-                            </p>
+                            <p> <!-- paragraf -->
+                                <strong>Sasia:</strong> <!-- tekst ose element i faqes -->
+                                <?= (int)$libri["sasia"] ?> <!-- tekst ose element i faqes -->
+                            </p> <!-- mbyll elementin p -->
 
-                            <div class="book-actions">
+                            <div class="book-actions"> <!-- kuti përmbajtjeje -->
 
                                 <button
                                     type="button"
@@ -898,52 +896,53 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
                                         <?= json_encode($libri["kategoria"], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_TAG | JSON_HEX_AMP) ?>,
                                         <?= (int)$libri["sasia"] ?>
                                     )'
-                                >
-                                    Ndrysho
-                                </button>
+                                > <!-- tekst ose element i faqes -->
+                                    Ndrysho <!-- tekst ose element i faqes -->
+                                </button> <!-- mbyll elementin button -->
 
-                                <?php if ($eshteAdmin): ?>
+                                <?php if ($eshteAdmin): ?> <!-- fillon kodi PHP -->
                                     <form
                                         method="POST"
                                         onsubmit="return confirm('A je i sigurt që dëshiron ta fshish këtë libër?');"
-                                    >
+                                    > <!-- tekst ose element i faqes -->
+<?= csrf_fusha() ?> <!-- tekst ose element i faqes -->
                                         <input
                                             type="hidden"
                                             name="id"
                                             value="<?= (int)$libri["id"] ?>"
-                                        >
+                                        > <!-- tekst ose element i faqes -->
 
                                         <button
                                             type="submit"
                                             name="fshij"
                                             class="btn btn-red"
-                                        >
-                                            Fshij
-                                        </button>
-                                    </form>
-                                <?php endif; ?>
+                                        > <!-- tekst ose element i faqes -->
+                                            Fshij <!-- tekst ose element i faqes -->
+                                        </button> <!-- mbyll elementin button -->
+                                    </form> <!-- mbyll elementin form -->
+                                <?php endif; ?> <!-- fillon kodi PHP -->
 
-                            </div>
-                        </div>
+                            </div> <!-- mbyll elementin div -->
+                        </div> <!-- mbyll elementin div -->
 
-                    </article>
+                    </article> <!-- mbyll elementin article -->
 
-                <?php endwhile; ?>
+                <?php endwhile; ?> <!-- fillon kodi PHP -->
 
-            <?php else: ?>
+            <?php else: ?> <!-- fillon kodi PHP -->
 
-                <div class="empty">
-                    Nuk u gjet asnjë libër.
-                </div>
+                <div class="empty"> <!-- kuti përmbajtjeje -->
+                    Nuk u gjet asnjë libër. <!-- tekst ose element i faqes -->
+                </div> <!-- mbyll elementin div -->
 
-            <?php endif; ?>
+            <?php endif; ?> <!-- fillon kodi PHP -->
 
-        </div>
-    </section>
+        </div> <!-- mbyll elementin div -->
+    </section> <!-- mbyll elementin section -->
 
-</main>
+</main> <!-- mbyll elementin main -->
 
-<!-- MODALI: dritarja që hapet kur përdoruesi dëshiron të ndryshojë një libër. -->
+<!-- MODALI PËR NDRYSHIM -->
 <div id="editModal" style="
     display:none;
     position:fixed;
@@ -952,88 +951,85 @@ nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;b
     z-index:999;
     padding:20px;
     overflow:auto;
-">
+"> <!-- tekst ose element i faqes -->
     <div style="
         background:white;
         max-width:550px;
         margin:40px auto;
         padding:25px;
         border-radius:15px;
-    ">
-        <h2 style="margin-bottom:20px;">✏️ Ndrysho librin</h2>
+    "> <!-- tekst ose element i faqes -->
+        <h2 style="margin-bottom:20px;">✏️ Ndrysho librin</h2> <!-- titull -->
 
-        <form method="POST">
-            <input type="hidden" name="id" id="edit_id">
+        <form method="POST"> <!-- formular -->
+<?= csrf_fusha() ?> <!-- tekst ose element i faqes -->
+            <input type="hidden" name="id" id="edit_id"> <!-- fushë për të dhëna -->
 
-            <div class="field" style="margin-bottom:14px;">
-                <label>Titulli</label>
-                <input type="text" name="titulli" id="edit_titulli" required>
-            </div>
+            <div class="field" style="margin-bottom:14px;"> <!-- kuti përmbajtjeje -->
+                <label>Titulli</label> <!-- etiketë e fushës -->
+                <input type="text" name="titulli" id="edit_titulli" required> <!-- fushë për të dhëna -->
+            </div> <!-- mbyll elementin div -->
 
-            <div class="field" style="margin-bottom:14px;">
-                <label>Autori</label>
-                <input type="text" name="autori" id="edit_autori" required>
-            </div>
+            <div class="field" style="margin-bottom:14px;"> <!-- kuti përmbajtjeje -->
+                <label>Autori</label> <!-- etiketë e fushës -->
+                <input type="text" name="autori" id="edit_autori" required> <!-- fushë për të dhëna -->
+            </div> <!-- mbyll elementin div -->
 
-            <div class="field" style="margin-bottom:14px;">
-                <label>Kategoria</label>
-                <input type="text" name="kategoria" id="edit_kategoria" required>
-            </div>
+            <div class="field" style="margin-bottom:14px;"> <!-- kuti përmbajtjeje -->
+                <label>Kategoria</label> <!-- etiketë e fushës -->
+                <input type="text" name="kategoria" list="kategorite" id="edit_kategoria" required> <!-- fushë për të dhëna -->
+            </div> <!-- mbyll elementin div -->
 
-            <div class="field" style="margin-bottom:20px;">
-                <label>Sasia</label>
-                <input type="number" name="sasia" id="edit_sasia" min="0" required>
-            </div>
+            <div class="field" style="margin-bottom:20px;"> <!-- kuti përmbajtjeje -->
+                <label>Sasia</label> <!-- etiketë e fushës -->
+                <input type="number" name="sasia" id="edit_sasia" min="0" required> <!-- fushë për të dhëna -->
+            </div> <!-- mbyll elementin div -->
 
-            <button type="submit" name="ndrysho" class="btn btn-gold">
-                Ruaj ndryshimet
-            </button>
+            <button type="submit" name="ndrysho" class="btn btn-gold"> <!-- buton -->
+                Ruaj ndryshimet <!-- tekst ose element i faqes -->
+            </button> <!-- mbyll elementin button -->
 
             <button
                 type="button"
                 class="btn btn-red"
                 onclick="mbyllNdryshimin()"
-            >
-                Mbyll
-            </button>
-        </form>
-    </div>
-</div>
+            > <!-- tekst ose element i faqes -->
+                Mbyll <!-- tekst ose element i faqes -->
+            </button> <!-- mbyll elementin button -->
+        </form> <!-- mbyll elementin form -->
+    </div> <!-- mbyll elementin div -->
+</div> <!-- mbyll elementin div -->
 
-<script>
-// JAVASCRIPT: funksionet që kontrollojnë hapjen dhe mbylljen e dritares së ndryshimit.
-// Mbush fushat e formularit me të dhënat e librit të zgjedhur dhe e hap modalin.
-function hapNdryshimin(id, titulli, autori, kategoria, sasia) {
-    document.getElementById("edit_id").value = id;
-    document.getElementById("edit_titulli").value = titulli;
-    document.getElementById("edit_autori").value = autori;
-    document.getElementById("edit_kategoria").value = kategoria;
-    document.getElementById("edit_sasia").value = sasia;
+<datalist id="kategorite"><option value="Roman"><option value="Romantikë"><option value="Fantazi"><option value="Aventurë"><option value="Klasikë"><option value="Poezi"><option value="Shkencë"><option value="Biografi"><option value="Zhvillim personal"></datalist> <!-- opsion i listës -->
+<script> // skripti JavaScript
+function hapNdryshimin(id, titulli, autori, kategoria, sasia) { // funksion
+    document.getElementById("edit_id").value = id; // vendos vlerën në fushë
+    document.getElementById("edit_titulli").value = titulli; // vendos vlerën në fushë
+    document.getElementById("edit_autori").value = autori; // vendos vlerën në fushë
+    document.getElementById("edit_kategoria").value = kategoria; // vendos vlerën në fushë
+    document.getElementById("edit_sasia").value = sasia; // vendos vlerën në fushë
 
-    document.getElementById("editModal").style.display = "block";
-}
+    document.getElementById("editModal").style.display = "block"; // vendos vlerën në fushë
+} // mbyll bllokun
 
-// E fsheh dritaren e ndryshimit.
-function mbyllNdryshimin() {
-    document.getElementById("editModal").style.display = "none";
-}
+function mbyllNdryshimin() { // funksion
+    document.getElementById("editModal").style.display = "none"; // vendos vlerën në fushë
+} // mbyll bllokun
 
-// Nëse klikohet jashtë kutisë së modalit, dritarja mbyllet.
-window.addEventListener("click", function(event) {
-    const modal = document.getElementById("editModal");
+window.addEventListener("click", function(event) { // funksion
+    const modal = document.getElementById("editModal"); // variabla modal
 
-    if (event.target === modal) {
-        mbyllNdryshimin();
-    }
-});
-</script>
+    if (event.target === modal) { // kontrollon kushtin
+        mbyllNdryshimin(); // instruksion JavaScript
+    } // mbyll bllokun
+}); // mbyll bllokun
+</script> <!-- mbyll elementin script -->
 
-<!-- Burimi i kopertinave dhe skedari JavaScript që i plotëson ato. -->
-<p style="text-align:center;font-size:12px">Kopertinat: <a href="https://openlibrary.org">Open Library</a></p>
-<script src="covers.js?v=1"></script>
-</body>
-</html>
+<p style="text-align:center;font-size:12px">Kopertinat: <a href="https://openlibrary.org">Open Library</a></p> <!-- paragraf -->
+<script src="covers.js?v=1"></script> <!-- skripti JavaScript -->
+</body> <!-- mbyll elementin body -->
+</html> <!-- mbyll elementin html -->
 
-<?php
-$stmt->close();
-?>
+<?php // fillon kodi PHP
+$stmt->close(); // mbyll kërkesën
+?> <!-- tekst ose element i faqes -->
