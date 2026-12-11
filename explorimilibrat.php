@@ -1,22 +1,17 @@
 <?php
-// Nis sesionin nëse ende nuk është nisur.
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
-// Përfshin lidhjen me databazën vetëm një herë.
 require_once "db.php";
 
-// Nëse përdoruesi nuk është kyçur, e ridrejton te faqja e kyçjes.
 if (!isset($_SESSION["user_id"])) {
     header("Location: login.php");
     exit;
 }
 
-// Merr ID-në e përdoruesit nga sesioni dhe e kthen në numër të plotë.
 $user_id = (int)$_SESSION["user_id"];
 
-// Merr emrin dhe rolin e përdoruesit nga tabela users.
 /* Merr të dhënat e përdoruesit nga databaza */
 $stmt = $conn->prepare(
     "SELECT emri, roli FROM users WHERE id = ?"
@@ -26,25 +21,20 @@ $stmt->execute();
 $perdoruesi = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
-// Nëse përdoruesi nuk gjendet, e mbyll sesionin dhe e ridrejton.
 if (!$perdoruesi) {
     session_destroy();
     header("Location: login.php");
     exit;
 }
 
-// Merr emrin; nëse mungon, përdor vlerën "Përdorues".
 $emri = $perdoruesi["emri"] ?? "Përdorues";
-// Merr rolin, heq hapësirat dhe e kthen në shkronja të vogla.
 $roli = strtolower(trim($perdoruesi["roli"] ?? ""));
 
-// Kontrollon nëse përdoruesi ka rolin administrator.
 $eshteAdmin = in_array($roli, [
     "administrator",
     "admin"
 ], true);
 
-// Kontrollon nëse përdoruesi ka rolin nxënës.
 $eshteNxenes = in_array($roli, [
     "nxenes/e",
     "nxenes",
@@ -52,31 +42,25 @@ $eshteNxenes = in_array($roli, [
     "nxënës/e"
 ], true);
 
-// Ruajnë emrin dhe rolin në sesion për përdorim në faqe.
 $_SESSION["emri"] = $emri;
 $_SESSION["roli"] = $roli;
 
-// Variablat që ruajnë mesazhin dhe llojin e tij.
 $mesazhi = "";
 $llojiMesazhit = "";
 
-// Funksion që pastron tekstin para shfaqjes në HTML për siguri.
 function h($vlera) {
     return htmlspecialchars((string)$vlera, ENT_QUOTES, "UTF-8");
 }
 
-// Krijon token sigurie për verifikimin e kërkesave POST.
 /* CSRF */
 if (empty($_SESSION["csrf_token"])) {
     $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
 }
 
-// Fillon përpunimi i kërkesës për rezervimin e librit.
 /* REZERVIMI - VETËM NXËNËSIT */
 if ($_SERVER["REQUEST_METHOD"] === "POST" &&
     ($_POST["action"] ?? "") === "rezervo") {
 
-    // Vetëm përdoruesit me rol nxënës mund të rezervojnë libra.
     if (!$eshteNxenes) {
         $mesazhi = "Vetëm nxënësit mund të rezervojnë libra.";
         $llojiMesazhit = "gabim";
@@ -92,27 +76,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
 
     } else {
 
-        // Merr ID-në e librit dhe numrin e ditëve nga formulari.
         $libri_id = (int)($_POST["libri_id"] ?? 0);
         $ditet = (int)($_POST["ditet"] ?? 0);
 
-        // Kontrollon nëse të dhënat e rezervimit janë brenda kufijve të lejuar.
         if ($libri_id <= 0 || $ditet < 1 || $ditet > 7) {
             $mesazhi = "Të dhënat e rezervimit nuk janë të vlefshme.";
             $llojiMesazhit = "gabim";
 
         } else {
 
-            // Tregon nëse transaksioni me databazën ka filluar.
             $filloi = false;
 
             try {
-                // Nis transaksionin që veprimet të ruhen si një tërësi.
                 $conn->begin_transaction();
                 $filloi = true;
 
                 $stmt = $conn->prepare(
-                    // Merr librin dhe bllokon rreshtin gjatë rezervimit.
                     "SELECT id, sasia FROM books WHERE id = ? FOR UPDATE"
                 );
                 $stmt->bind_param("i", $libri_id);
@@ -120,18 +99,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
                 $libri = $stmt->get_result()->fetch_assoc();
                 $stmt->close();
 
-                // Kontrollon nëse libri ekziston në databazë.
                 if (!$libri) {
                     throw new Exception("Ky libër nuk ekziston.");
                 }
 
-                // Kontrollon nëse ka kopje të lira të librit.
                 if ((int)$libri["sasia"] <= 0) {
                     throw new Exception("Ky libër nuk ka kopje të lira.");
                 }
 
                 $stmt = $conn->prepare(
-                    // Kontrollon nëse përdoruesi e ka tashmë librin të rezervuar ose të huazuar.
                     "SELECT id FROM borrowings
                      WHERE user_id = ?
                      AND book_id = ?
@@ -149,7 +125,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
                 $ekziston = $stmt->get_result()->num_rows > 0;
                 $stmt->close();
 
-                // Ndalon rezervimin e ri nëse ekziston rezervim ose huazim aktiv.
                 if ($ekziston) {
                     throw new Exception(
                         "Ti tashmë e ke rezervuar ose huazuar këtë libër."
@@ -157,7 +132,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
                 }
 
                 $stmt = $conn->prepare(
-                    // Zvogëlon numrin e kopjeve të lira për një.
                     "UPDATE books SET sasia = sasia - 1
                      WHERE id = ? AND sasia > 0"
                 );
@@ -165,7 +139,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
                 $stmt->bind_param("i", $libri_id);
                 $stmt->execute();
 
-                // Kontrollon nëse u përditësua saktësisht një rresht.
                 if ($stmt->affected_rows !== 1) {
                     throw new Exception("Nuk ka kopje të lira.");
                 }
@@ -173,7 +146,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
                 $stmt->close();
 
                 $stmt = $conn->prepare(
-                    // Regjistron rezervimin e ri në tabelën borrowings.
                     "INSERT INTO borrowings
                     (user_id, book_id, data_huazimit, data_kthimit, statusi)
                     VALUES (
@@ -188,17 +160,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
                 $stmt->execute();
                 $stmt->close();
 
-                // Konfirmon transaksionin dhe i ruan ndryshimet.
                 $conn->commit();
                 $filloi = false;
 
                 $mesazhi = "Libri u rezervua me sukses për $ditet ditë!";
                 $llojiMesazhit = "sukses";
 
-            // Kap gabimet që mund të ndodhin gjatë rezervimit.
             } catch (Throwable $e) {
 
-                // Nëse transaksioni ka filluar, anulon ndryshimet e tij.
                 if ($filloi) {
                     $conn->rollback();
                 }
@@ -210,13 +179,38 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" &&
     }
 }
 
-// Merr librat nga databaza, duke i renditur nga më i riu.
-/* MERR LIBRAT */
-$result = $conn->query(
-    "SELECT id, titulli, autori, kategoria, sasia, kopertina
-     FROM books
-     ORDER BY id DESC"
-);
+/* KATEGORITË DHE FILTRIMI */
+$kerko = trim((string)($_GET["kerko"] ?? ""));
+$kategoriaZgjedhur = trim((string)($_GET["kategoria"] ?? ""));
+$kategorite = [
+    "Roman" => ["sq"=>"Roman","en"=>"Novel","de"=>"Roman"],
+    "Romantikë" => ["sq"=>"Romantikë","en"=>"Romance","de"=>"Liebesroman"],
+    "Fantazi" => ["sq"=>"Fantazi","en"=>"Fantasy","de"=>"Fantasy"],
+    "Aventurë" => ["sq"=>"Aventurë","en"=>"Adventure","de"=>"Abenteuer"],
+    "Klasikë" => ["sq"=>"Klasikë","en"=>"Classics","de"=>"Klassiker"],
+    "Poezi" => ["sq"=>"Poezi","en"=>"Poetry","de"=>"Lyrik"],
+    "Shkencë" => ["sq"=>"Shkencë","en"=>"Science","de"=>"Wissenschaft"],
+    "Biografi" => ["sq"=>"Biografi","en"=>"Biography","de"=>"Biografie"],
+    "Zhvillim personal" => ["sq"=>"Zhvillim personal","en"=>"Personal development","de"=>"Persönliche Entwicklung"]
+];
+$validCategory = array_key_exists($kategoriaZgjedhur, $kategorite);
+if ($kerko !== "" && $validCategory) {
+    $like = "%" . $kerko . "%";
+    $stmt = $conn->prepare("SELECT id,titulli,autori,kategoria,sasia,kopertina FROM books WHERE (titulli LIKE ? OR autori LIKE ? OR kategoria LIKE ?) AND kategoria = ? ORDER BY id DESC");
+    $stmt->bind_param("ssss", $like, $like, $like, $kategoriaZgjedhur);
+    $stmt->execute(); $result = $stmt->get_result();
+} elseif ($kerko !== "") {
+    $like = "%" . $kerko . "%";
+    $stmt = $conn->prepare("SELECT id,titulli,autori,kategoria,sasia,kopertina FROM books WHERE titulli LIKE ? OR autori LIKE ? OR kategoria LIKE ? ORDER BY id DESC");
+    $stmt->bind_param("sss", $like, $like, $like);
+    $stmt->execute(); $result = $stmt->get_result();
+} elseif ($validCategory) {
+    $stmt = $conn->prepare("SELECT id,titulli,autori,kategoria,sasia,kopertina FROM books WHERE kategoria = ? ORDER BY id DESC");
+    $stmt->bind_param("s", $kategoriaZgjedhur);
+    $stmt->execute(); $result = $stmt->get_result();
+} else {
+    $result = $conn->query("SELECT id,titulli,autori,kategoria,sasia,kopertina FROM books ORDER BY id DESC");
+}
 
 if (!$result) {
     die("Gabim gjatë marrjes së librave.");
@@ -230,23 +224,19 @@ if (!$result) {
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Eksploro librat - Biblioteka Ime</title>
 
-/* CSS: përcakton pamjen, ngjyrat dhe përshtatjen e faqes. */
 <style>
-/* Heq hapësirat standarde dhe unifikon llogaritjen e madhësive. */
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
 
-/* Stili i përgjithshëm i faqes. */
 body {
     font-family: Arial, sans-serif;
     background: #f3f6fb;
     color: #102442;
 }
 
-/* Stili i pjesës së sipërme me logo dhe navigim. */
 header {
     background: linear-gradient(120deg, #102442, #173f70);
     color: white;
@@ -259,7 +249,6 @@ header {
     border-bottom: 4px solid #d8b66a;
 }
 
-/* Përcakton madhësinë dhe trashësinë e logos. */
 .logo {
     font-size: 23px;
     font-weight: bold;
@@ -269,14 +258,12 @@ header {
     color: #d8b66a;
 }
 
-/* Vendos lidhjet e navigimit në rresht. */
 nav {
     display: flex;
     gap: 10px;
     flex-wrap: wrap;
 }
 
-/* Përcakton pamjen e lidhjeve të menusë. */
 nav a,
 nav a:visited,
 nav a:active {
@@ -288,13 +275,11 @@ nav a:active {
     transition: .2s;
 }
 
-/* Ndryshon pamjen e lidhjes kur kalon mausi sipër saj. */
 nav a:hover {
     background: #d8b66a;
     color: #102442 !important;
 }
 
-/* Seksioni hyrës me titullin dhe përshëndetjen. */
 .hero {
     background:
         linear-gradient(rgba(16,36,66,.90), rgba(16,36,66,.90)),
@@ -314,14 +299,12 @@ nav a:hover {
     line-height: 1.6;
 }
 
-/* Kufizon gjerësinë dhe e qendron përmbajtjen. */
 .container {
     width: 92%;
     max-width: 1250px;
     margin: 40px auto;
 }
 
-/* Qendron titullin e listës së librave. */
 .titulli {
     text-align: center;
     margin-bottom: 30px;
@@ -336,7 +319,6 @@ nav a:hover {
     color: #64748b;
 }
 
-/* Stili i përgjithshëm i mesazheve. */
 .mesazhi {
     padding: 15px;
     border-radius: 10px;
@@ -345,26 +327,22 @@ nav a:hover {
     font-weight: bold;
 }
 
-/* Ngjyrat e mesazhit të suksesit. */
 .sukses {
     background: #d1fae5;
     color: #065f46;
 }
 
-/* Ngjyrat e mesazhit të gabimit. */
 .gabim {
     background: #fee2e2;
     color: #991b1b;
 }
 
-/* Shfaq librat në një rrjetë që përshtatet me ekranin. */
 .librat {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
     gap: 25px;
 }
 
-/* Pamja e kartelës së secilit libër. */
 .libri {
     background: white;
     border-radius: 16px;
@@ -374,13 +352,11 @@ nav a:hover {
     border: 1px solid #e5eaf1;
 }
 
-/* Efekti kur mausi kalon mbi kartelë. */
 .libri:hover {
     transform: translateY(-6px);
     box-shadow: 0 12px 28px rgba(0,0,0,.12);
 }
 
-/* Hapësira ku shfaqet kopertina e librit. */
 .kopertina {
     width: 100%;
     height: 260px;
@@ -391,20 +367,17 @@ nav a:hover {
     overflow: hidden;
 }
 
-/* Përshtat imazhin brenda hapësirës së kopertinës. */
 .kopertina img {
     width: 100%;
     height: 100%;
     object-fit: contain;
 }
 
-/* Stili i tekstit kur mungon kopertina. */
 .pa-kopertine {
     color: #64748b;
     font-size: 15px;
 }
 
-/* Hapësira e informacionit të librit. */
 .libri-info {
     padding: 20px;
 }
@@ -420,14 +393,12 @@ nav a:hover {
     font-size: 14px;
 }
 
-/* Thekson numrin e kopjeve të lira. */
 .sasia {
     margin-top: 13px;
     font-weight: bold;
     color: #173f70;
 }
 
-/* Stili i listës për zgjedhjen e ditëve. */
 .zgjedh-ditet {
     width: 100%;
     padding: 12px;
@@ -439,7 +410,6 @@ nav a:hover {
     font-size: 15px;
 }
 
-/* Stili i butonit për rezervimin e librit. */
 .btn-rezervo {
     width: 100%;
     border: none;
@@ -454,13 +424,11 @@ nav a:hover {
     transition: .3s;
 }
 
-/* Efekti i butonit kur kalon mausi sipër. */
 .btn-rezervo:hover {
     background: #c5a04e;
     transform: translateY(-2px);
 }
 
-/* Pamja e butonit kur është i çaktivizuar. */
 .btn-rezervo:disabled {
     background: #cbd5e1;
     color: #64748b;
@@ -468,7 +436,6 @@ nav a:hover {
     transform: none;
 }
 
-/* Pamja kur nuk ka libra për t’u shfaqur. */
 .bosh {
     text-align: center;
     background: white;
@@ -478,7 +445,6 @@ nav a:hover {
     grid-column: 1 / -1;
 }
 
-/* Stili i fundit të faqes. */
 footer {
     background: #102442;
     color: white;
@@ -487,7 +453,6 @@ footer {
     margin-top: 60px;
 }
 
-/* Përshtat faqen për ekrane të vogla, si telefonat. */
 @media(max-width: 600px) {
     header {
         justify-content: center;
@@ -506,14 +471,55 @@ footer {
         width: 94%;
     }
 }
+
+/* Unifikim me identitetin vizual të faqes kryesore */
+body{font-family:Inter,'DM Sans',Arial,sans-serif!important;background:#f5f3ed!important;color:#172235!important}
+header{background:rgba(21,28,44,.98)!important;border:0!important;border-bottom:1px solid rgba(201,180,122,.35)!important;padding:14px clamp(20px,6vw,90px)!important;min-height:82px;box-shadow:0 8px 28px rgba(0,0,0,.12)}
+.logo{color:#c9b47a!important;font-size:15px!important;letter-spacing:.14em;text-decoration:none}
+.logo span{color:#f4f1e9!important}
+nav a,nav a:visited{background:transparent!important;color:#e8e8e4!important;border:1px solid transparent;border-radius:4px!important;font-size:12px}
+nav a:hover{color:#c9b47a!important;background:rgba(255,255,255,.06)!important;border-color:rgba(201,180,122,.25)}
+.hero{background:linear-gradient(115deg,rgba(21,28,44,.96),rgba(28,58,72,.92)),url("images/biblioteka.jpg") center/cover!important;text-align:left!important;padding:64px clamp(24px,8vw,110px)!important}
+.hero h1{font-family:'Playfair Display',Georgia,serif!important;font-size:clamp(38px,5vw,62px)!important}
+.hero p{max-width:650px}
+.container{max-width:1240px!important;margin:42px auto!important}
+.titulli h2{font-family:'Playfair Display',Georgia,serif!important;font-size:clamp(26px,3vw,38px)!important;color:#172235}
+.titulli p{color:#77808c}
+.section-kicker{font-size:10px;letter-spacing:.2em;color:#147d82;font-weight:700}
+.category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:13px;margin:26px 0 30px}
+.category-tile{display:flex;flex-direction:column;gap:5px;padding:19px 18px;background:#fff;border:1px solid #e5e2d9;border-radius:7px;text-decoration:none;box-shadow:0 8px 22px rgba(18,31,48,.04);transition:.2s}
+.category-tile:hover,.category-tile.selected{transform:translateY(-3px);border-color:#1fa8a8;box-shadow:0 12px 26px rgba(18,31,48,.09)}
+.category-symbol{font-size:23px;color:#c9b47a;margin-bottom:5px}
+.category-tile strong{font-family:'Playfair Display',Georgia,serif;font-size:18px;color:#172235}
+.category-tile>span:last-child{font-size:11px;color:#77808c}
+.catalog-tools{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:24px 0 36px}
+.catalog-search{display:flex;gap:8px;flex:1;min-width:min(100%,340px)}
+.catalog-search input{flex:1;min-width:0;padding:13px 15px;border:1px solid #e0ddd4;border-radius:4px;background:white}
+.catalog-search button{border:0;border-radius:4px;background:#1fa8a8;color:#102331;font-weight:700;padding:12px 18px;cursor:pointer}
+.clear-filter{font-size:12px;color:#147d82;font-weight:700}
+.results-heading{text-align:left;margin:15px 0 22px}
+.librat{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))!important;gap:18px!important}
+.libri{border:1px solid #e5e2d9!important;border-radius:7px!important;box-shadow:0 10px 28px rgba(18,31,48,.06)!important}
+.kopertina{height:270px!important;background:#eeece5!important}
+.kopertina img{object-fit:contain!important;padding:10px}
+.libri-info h3{font-family:'Playfair Display',Georgia,serif!important;color:#172235}
+.sasia{color:#147d82!important}
+.btn-rezervo{background:#c9b47a!important;color:#172235!important;border-radius:4px!important}
+.btn-rezervo:hover{background:#ddc994!important}
+.zgjedh-ditet{border-radius:4px!important}
+footer{background:#151c2c!important;color:#e8e8e4!important}
+@media(max-width:650px){.hero{text-align:center!important}.catalog-search{flex-direction:column}.catalog-search button{padding:13px}}
+
 </style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Playfair+Display:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="theme.css?v=1">
 </head>
 
 <body>
 
-<!-- Kreu i faqes: logoja dhe lidhjet e navigimit. -->
 <header>
-    <div class="logo">📚 Biblioteka <span>Ime</span></div>
+    <a class="logo" href="index.php">📚 Biblioteka <span>Ime</span></a>
 
     <nav>
         <a href="index.php">Ballina</a>
@@ -525,7 +531,6 @@ footer {
     </nav>
 </header>
 
-<!-- Seksioni hyrës me titullin dhe përshëndetjen. -->
 <section class="hero">
     <h1>Eksploro librat</h1>
     <p>
@@ -534,45 +539,57 @@ footer {
     </p>
 </section>
 
-<!-- Përmbajtja kryesore e faqes. -->
 <main class="container">
 
-    <!-- Titulli dhe udhëzimi për listën e librave. -->
     <div class="titulli">
-        <h2>Lista e librave</h2>
-        <p>
-            <?php if ($eshteAdmin): ?>
-                Shiko të gjithë librat e regjistruar në bibliotekë.
-            <?php else: ?>
-                Zgjidh librin dhe cakto sa ditë dëshiron ta rezervosh.
-            <?php endif; ?>
-        </p>
+        <span class="section-kicker">KOLEKSIONI I BIBLIOTEKËS</span>
+        <h2><?= $validCategory ? h($kategorite[$kategoriaZgjedhur]["sq"]) : "Eksploro sipas kategorisë" ?></h2>
+        <p>Hyr në një kategori për të parë librat. Kategoritë shfaqen në shqip, anglisht dhe gjermanisht.</p>
     </div>
 
-    <!-- Shfaq mesazhin nëse ka ndodhur sukses ose gabim. -->
+    <section class="category-grid">
+        <?php foreach ($kategorite as $key => $labels): ?>
+            <a class="category-tile <?= $kategoriaZgjedhur === $key ? "selected" : "" ?>" href="explorimilibrat.php?kategoria=<?= urlencode($key) ?>">
+                <span class="category-symbol"><?= $key === "Romantikë" ? "♡" : ($key === "Fantazi" ? "✧" : ($key === "Shkencë" ? "⌘" : "▤")) ?></span>
+                <strong><?= h($labels["sq"]) ?></strong>
+                <span><?= h($labels["en"]) ?> · <?= h($labels["de"]) ?></span>
+            </a>
+        <?php endforeach; ?>
+    </section>
+
+    <div class="catalog-tools">
+        <form method="GET" class="catalog-search">
+            <?php if ($validCategory): ?><input type="hidden" name="kategoria" value="<?= h($kategoriaZgjedhur) ?>"><?php endif; ?>
+            <input type="search" name="kerko" value="<?= h($kerko) ?>" placeholder="Kërko libër, autor ose kategori...">
+            <button type="submit">Kërko libra →</button>
+        </form>
+        <?php if ($validCategory || $kerko !== ""): ?><a class="clear-filter" href="explorimilibrat.php">Shfaq të gjitha kategoritë dhe librat</a><?php endif; ?>
+    </div>
+
+    <div class="titulli results-heading">
+        <h2><?= $validCategory ? "Librat në kategorinë " . h($kategorite[$kategoriaZgjedhur]["sq"]) : "Lista e librave" ?></h2>
+        <p><?= $eshteAdmin ? "Shiko koleksionin e bibliotekës." : "Zgjidh librin dhe cakto sa ditë dëshiron ta rezervosh." ?></p>
+    </div>
+
     <?php if ($mesazhi !== ""): ?>
         <div class="mesazhi <?= h($llojiMesazhit) ?>">
             <?= h($mesazhi) ?>
         </div>
     <?php endif; ?>
 
-    <!-- Kontrollon nëse databaza ka kthyer libra. -->
     <?php if ($result->num_rows > 0): ?>
 
         <div class="librat">
 
-            <!-- Kalon nëpër secilin libër dhe krijon kartelën e tij. -->
             <?php while ($libri = $result->fetch_assoc()): ?>
 
-                <!-- Kartela individuale e librit. -->
                 <article class="libri">
 
                     <div class="kopertina">
                         <?php
-                        // Merr emrin e kopertinës dhe heq hapësirat e tepërta.
                         $kopertina = trim($libri["kopertina"] ?? "");
-                        // Krijon rrugën e imazhit duke përdorur emrin bazë të skedarit.
-                        $rruga = "uploads/kopertina/" . rawurlencode(basename($kopertina));
+                        $eshteUrlKopertina = filter_var($kopertina, FILTER_VALIDATE_URL) && in_array(parse_url($kopertina, PHP_URL_SCHEME), ["http", "https"], true);
+                        $rruga = $eshteUrlKopertina ? $kopertina : (strpos($kopertina, "uploads/") === 0 ? $kopertina : "uploads/kopertina/" . rawurlencode(basename($kopertina)));
                         ?>
 
                         <?php if ($kopertina !== ""): ?>
@@ -607,24 +624,18 @@ footer {
                             Kopje të lira: <?= (int)$libri["sasia"] ?>
                         </div>
 
-                        <!-- Shfaq mundësinë e rezervimit vetëm për nxënësit. -->
                         <?php if ($eshteNxenes): ?>
 
-                            <!-- Shfaq formularin vetëm nëse ka kopje të lira. -->
                             <?php if ((int)$libri["sasia"] > 0): ?>
 
-                                <!-- Dërgon të dhënat e rezervimit me metodën POST. -->
                                 <form method="POST" action="explorimilibrat.php">
 
-                                    <!-- Tokeni CSRF verifikon sigurinë e kërkesës. -->
                                     <input type="hidden" name="csrf_token"
                                            value="<?= h($_SESSION["csrf_token"]) ?>">
 
-                                    <!-- Dërgon ID-në e librit që po rezervohet. -->
                                     <input type="hidden" name="libri_id"
                                            value="<?= (int)$libri["id"] ?>">
 
-                                    <!-- Etiketa për zgjedhjen e kohëzgjatjes së rezervimit. -->
                                     <label for="ditet-<?= (int)$libri["id"] ?>">
                                         Sa ditë dëshiron ta rezervosh?
                                     </label>
@@ -635,7 +646,6 @@ footer {
                                         class="zgjedh-ditet"
                                         required
                                     >
-                                        <!-- Krijon opsionet e rezervimit nga 1 deri në 7 ditë. -->
                                         <?php for ($i = 1; $i <= 7; $i++): ?>
                                             <option value="<?= $i ?>" <?= $i === 7 ? "selected" : "" ?>>
                                                 <?= $i ?> ditë
@@ -643,7 +653,6 @@ footer {
                                         <?php endfor; ?>
                                     </select>
 
-                                    <!-- Butoni që dërgon kërkesën për rezervim. -->
                                     <button
                                         type="submit"
                                         name="action"
@@ -663,7 +672,6 @@ footer {
 
                             <?php endif; ?>
 
-                        <!-- Administratori mund t’i shikojë librat pa i rezervuar. -->
                         <?php elseif ($eshteAdmin): ?>
 
                             <p style="margin-top:15px;color:#173f70;font-weight:bold;">
@@ -681,7 +689,6 @@ footer {
 
     <?php else: ?>
 
-        <!-- Mesazhi që shfaqet kur nuk ka libra të regjistruar. -->
         <div class="bosh">
             <h2>Nuk ka libra të regjistruar</h2>
             <p>Kur të shtohen libra, ata do të shfaqen këtu.</p>
@@ -691,11 +698,11 @@ footer {
 
 </main>
 
-<!-- Fundi i faqes me informacionin e të drejtave. -->
 <footer>
     © <?= date("Y") ?> Biblioteka Ime - Të gjitha të drejtat e rezervuara.
 </footer>
 
+<p style="text-align:center;font-size:12px">Kopertinat: <a href="https://openlibrary.org">Open Library</a></p>
+<script src="covers.js?v=1"></script>
 </body>
 </html>
-.
