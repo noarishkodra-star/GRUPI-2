@@ -238,7 +238,7 @@ if (!$result) { // kontrollon kushtin
                             <?php if ($r["statusi"] === "kerkese_kthimi"): ?> <!-- fillon kodi PHP -->
 
                                 <form method="POST" action="menaxhohuazimet.php"
-                                      onsubmit="return confirm('A e ke pranuar fizikisht librin dhe dëshiron ta konfirmosh kthimin?');"> <!-- tekst ose element i faqes -->
+                                      data-konfirmo="A e ke pranuar fizikisht librin dhe dëshiron ta konfirmosh kthimin?"> <!-- tekst ose element i faqes -->
 <?= csrf_fusha() ?> <!-- tekst ose element i faqes -->
 
                                     <input type="hidden" name="huazimi_id"
@@ -293,5 +293,6 @@ if (!$result) { // kontrollon kushtin
 
 </div> <!-- mbyll elementin div -->
 
+<script src="konfirmo.js?v=1"></script>
 </body> <!-- mbyll elementin body -->
 </html> <!-- mbyll elementin html -->
