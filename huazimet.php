@@ -7,6 +7,7 @@ if (session_status() === PHP_SESSION_NONE) { // menaxhon sesionin e përdoruesit
 require_once "db.php"; // përfshin skedarin e nevojshëm
 require_once "siguria.php"; // përfshin skedarin e nevojshëm
 csrf_kontrollo(); // mbrojtje CSRF për çdo POST
+tabela_vleresimeve($conn); // siguro tabelën e vlerësimeve
 
 // Pa kyçje -> kthehu te login
 if (!isset($_SESSION["user_id"])) { // kontrollon kushtin
@@ -98,6 +99,23 @@ if (isset($_SESSION["mesazhi_huazimit"])) { // kontrollon kushtin
     unset($_SESSION["mesazhi_huazimit"]); // instruksion PHP
 } // mbyll bllokun
 
+/* Vlerësimi me yje, vetëm për libra të kthyer */
+if (($_POST["action"] ?? "") === "vlereso") {
+    $hid = (int)($_POST["huazimi_id"] ?? 0); // huazimi
+    $yje = (int)($_POST["yje"] ?? 0); // 1 deri 5
+    if ($yje >= 1 && $yje <= 5) {
+        // ruhet vetëm nëse huazimi është i këtij përdoruesi dhe është kthyer
+        $q = $conn->prepare("INSERT INTO vleresimet (huazimi_id, user_id, book_id, yje)
+            SELECT id, user_id, book_id, ? FROM borrowings
+            WHERE id = ? AND user_id = ? AND statusi = 'kthyer'
+            ON DUPLICATE KEY UPDATE yje = ?");
+        $q->bind_param("iiii", $yje, $hid, $user_id, $yje);
+        $q->execute();
+    }
+    header("Location: huazimet.php");
+    exit;
+}
+
 /* Kërkesa për kthimin e librit */
 if ($_SERVER["REQUEST_METHOD"] === "POST") { // kontrollon kushtin
 
@@ -185,9 +203,11 @@ try { // provon veprimin
             br.statusi,
             b.titulli,
             b.autori,
-            b.kategoria
+            b.kategoria,
+            v.yje
         FROM borrowings br
         INNER JOIN books b ON br.book_id = b.id
+        LEFT JOIN vleresimet v ON v.huazimi_id = br.id
         WHERE br.user_id = ?
         ORDER BY br.id DESC
     "); // instruksion PHP
@@ -335,7 +355,7 @@ function statusiShqip($statusi) { // funksioni statusiShqip
                     ): ?> <!-- tekst ose element i faqes -->
 
                         <form method="POST" action="huazimet.php"
-                              onsubmit="return confirm('A dëshiron të dërgosh kërkesën për kthimin e këtij libri?');"> <!-- tekst ose element i faqes -->
+                              data-konfirmo="A dëshiron të dërgosh kërkesën për kthimin e këtij libri?"> <!-- tekst ose element i faqes -->
 <?= csrf_fusha() ?> <!-- tekst ose element i faqes -->
 
                             <input
@@ -371,6 +391,17 @@ function statusiShqip($statusi) { // funksioni statusiShqip
                             ✓ Libri është kthyer <!-- tekst ose element i faqes -->
                         </button> <!-- mbyll elementin button -->
 
+                        <form method="POST" action="huazimet.php" style="margin-top:12px"> <!-- vlerësimi -->
+                            <?= csrf_fusha() ?>
+                            <input type="hidden" name="action" value="vlereso">
+                            <input type="hidden" name="huazimi_id" value="<?= (int)$huazimi["id"] ?>">
+                            <div>Vlerëso librin:</div>
+                            <?php for ($y = 1; $y <= 5; $y++): // pesë yje ?>
+                                <button type="submit" name="yje" value="<?= $y ?>" aria-label="<?= $y ?> yje"
+                                    style="background:none;border:0;cursor:pointer;font-size:28px;color:#d99a16;padding:2px"><?= $y <= (int)$huazimi["yje"] ? "★" : "☆" ?></button>
+                            <?php endfor; ?>
+                        </form>
+
                     <?php endif; ?> <!-- fillon kodi PHP -->
 
                 </div> <!-- mbyll elementin div -->
@@ -387,6 +418,7 @@ function statusiShqip($statusi) { // funksioni statusiShqip
     © <?= date("Y") ?> Biblioteka Ime - Të gjitha të drejtat e rezervuara. <!-- tekst ose element i faqes -->
 </footer> <!-- mbyll elementin footer -->
 
+<script src="konfirmo.js?v=1"></script>
 </body> <!-- mbyll elementin body -->
 </html> <!-- mbyll elementin html -->
 
