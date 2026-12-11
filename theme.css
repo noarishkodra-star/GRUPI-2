@@ -1,37 +1,291 @@
 /* Tema e përbashkët - ndrysho ngjyrat vetëm këtu */
-:root{--ink:#172235;--navy:#151c2c;--teal:#1fa8a8;--sand:#c9b47a;--paper:#f5f3ed;--line:#e5e2d9;--muted:#77808c} /* stil për :root */
-body,body:not(.library-home),input,button,select,textarea{font-family:'DM Sans',Arial,sans-serif!important} /* stil për body,body:not(.library-home),input,button,select,textarea */
-h1,h2,h3{font-family:'Playfair Display',Georgia,serif!important} /* stil për h1,h2,h3 */
-body{background-color:var(--paper)!important} /* stil për body */
-header,footer,body:not(.library-home) header{background:var(--navy)!important} /* stil për header,footer,body:not(.library-home) header */
-.app-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:15px;padding:18px 6%} /* stil për .app-header */
-.app-header a,.app-header span{color:#f4f1e9;text-decoration:none;font-size:14px} /* stil për .app-header a,.app-header span */
-.app-header nav{display:flex;gap:22px;flex-wrap:wrap;align-items:center} /* stil për .app-header nav */
-.app-header nav a:hover,.app-header span{color:var(--sand)} /* stil për .app-header nav a:hover,.app-header span */
-.app-header .app-brand{color:var(--sand);font-weight:700;letter-spacing:.14em} /* stil për .app-header .app-brand */
-.app-brand b{display:inline-grid;place-items:center;width:36px;height:36px;border:1px solid var(--sand);border-radius:50%;margin-right:8px} /* stil për .app-brand b */
-.loans-page,.loans-admin{margin:0;color:var(--ink);line-height:1.6} /* stil për .loans-page,.loans-admin */
-.loans-page *,.loans-admin *{box-sizing:border-box} /* stil për .loans-page *,.loans-admin * */
-.loans-page .container,.loans-admin .container{width:92%;max-width:1200px;margin:35px auto} /* stil për .loans-page .container,.loans-admin .container */
-.loans-page h1,.loans-page h2,.loans-admin h1{font-weight:500;margin:0 0 6px} /* stil për .loans-page h1,.loans-page h2,.loans-admin h1 */
-.titulli p,.pershkrimi,.detajet{color:var(--muted)} /* stil për .titulli p,.pershkrimi,.detajet */
-.lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:22px;margin-top:25px} /* stil për .lista */
-.karta,.bosh,.tabela{background:#fff;border:1px solid var(--line);border-radius:4px;box-shadow:0 12px 35px rgba(20,31,45,.06)} /* stil për .karta,.bosh,.tabela */
-.karta,.bosh{padding:24px}.bosh{text-align:center} /* stil për .karta,.bosh, .bosh */
-.ikona{font-size:28px}.detajet{font-size:14px;margin-bottom:14px} /* stil për .ikona, .detajet */
-.tabela{overflow-x:auto} /* stil për .tabela */
-.loans-admin table{width:100%;min-width:900px;border-collapse:collapse} /* stil për .loans-admin table */
-.loans-admin th,.loans-admin td{padding:14px;text-align:left;border-bottom:1px solid var(--line)} /* stil për .loans-admin th,.loans-admin td */
-.loans-admin th{background:var(--navy);color:var(--sand)} /* stil për .loans-admin th */
-.statusi{display:inline-block;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700;margin-bottom:12px} /* stil për .statusi */
-.status-rezervuar,.rezervuar{background:#e3f3f2;color:#116a6e} /* stil për .status-rezervuar,.rezervuar */
-.status-huazuar,.huazuar{background:#f6ecd0;color:#7a5b12} /* stil për .status-huazuar,.huazuar */
-.status-kerkese_kthimi,.kerkese_kthimi{background:#ece7f3;color:#5c4b70} /* stil për .status-kerkese_kthimi,.kerkese_kthimi */
-.status-kthyer,.kthyer{background:#e2efe5;color:#2f6141} /* stil për .status-kthyer,.kthyer */
-.mesazhi{padding:14px 18px;border-radius:4px;margin:18px 0} /* stil për .mesazhi */
-.sukses{background:#e2efe5;color:#2f6141}.gabim{background:#fff0ee;color:#9c3933} /* stil për .sukses, .gabim */
-.butoni-kthimit,.loans-admin .btn,.butoni-panelit{display:inline-block;border:0;border-radius:3px;padding:12px 18px;background:var(--teal);color:#102331;font-weight:700;text-decoration:none;cursor:pointer} /* stil për .butoni-kthimit,.loans-admin .btn,.butoni-panelit */
-.butoni-kthimit{width:100%} /* stil për .butoni-kthimit */
-.loans-page button:disabled{background:#e5e7eb!important;color:#666!important;cursor:not-allowed;transform:none!important} /* stil për .loans-page button:disabled */
-.loans-page footer{text-align:center;color:#c7cbd0;padding:28px;font-size:13px} /* stil për .loans-page footer */
-.cover img,.libri img{object-fit:contain} /* stil për .cover img,.libri img */
+:root {
+    --ink: #172235;       /* Ngjyra kryesore e tekstit */
+    --navy: #151c2c;      /* Ngjyra e kaltër e errët për header dhe tabela */
+    --teal: #1fa8a8;      /* Ngjyra bruz për butonat */
+    --sand: #c9b47a;      /* Ngjyra e artë për theksime */
+    --paper: #f5f3ed;     /* Ngjyra e sfondit të faqes */
+    --line: #e5e2d9;      /* Ngjyra e vijave ndarëse */
+    --muted: #77808c;     /* Ngjyra për tekstet dytësore */
+}
+
+/* Përcakton fontin kryesor për faqen dhe elementet e formularëve */
+body,
+body:not(.library-home),
+input,
+button,
+select,
+textarea {
+    font-family: 'DM Sans', Arial, sans-serif !important;
+}
+
+/* Përcakton fontin për titujt kryesorë */
+h1,
+h2,
+h3 {
+    font-family: 'Playfair Display', Georgia, serif !important;
+}
+
+/* Vendos ngjyrën e përgjithshme të sfondit të faqes */
+body {
+    background-color: var(--paper) !important;
+}
+
+/* Vendos ngjyrën e errët të sfondit për header dhe footer */
+header,
+footer,
+body:not(.library-home) header {
+    background: var(--navy) !important;
+}
+
+/* Rregullon vendosjen dhe hapësirën e elementeve në header */
+.app-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    padding: 18px 6%;
+}
+
+/* Përcakton ngjyrën, madhësinë dhe heq nënvizimin e lidhjeve në header */
+.app-header a,
+.app-header span {
+    color: #f4f1e9;
+    text-decoration: none;
+    font-size: 14px;
+}
+
+/* Vendos lidhjet e navigimit në një rresht me hapësirë ndërmjet tyre */
+.app-header nav {
+    display: flex;
+    gap: 22px;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+/* Ndryshon ngjyrën e lidhjeve gjatë kalimit të mausit dhe të elementeve span */
+.app-header nav a:hover,
+.app-header span {
+    color: var(--sand);
+}
+
+/* Thekson emrin e aplikacionit me ngjyrë të artë dhe shkronja më të trasha */
+.app-header .app-brand {
+    color: var(--sand);
+    font-weight: 700;
+    letter-spacing: .14em;
+}
+
+/* Krijon një rreth dekorativ për simbolin pranë emrit të aplikacionit */
+.app-brand b {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--sand);
+    border-radius: 50%;
+    margin-right: 8px;
+}
+
+/* Përcakton ngjyrën e tekstit dhe largësinë ndërmjet rreshtave në faqet e huazimeve */
+.loans-page,
+.loans-admin {
+    margin: 0;
+    color: var(--ink);
+    line-height: 1.6;
+}
+
+/* Përdor box-sizing border-box për të llogaritur madhësinë e elementeve së bashku me padding dhe border */
+.loans-page *,
+.loans-admin * {
+    box-sizing: border-box;
+}
+
+/* Përcakton gjerësinë maksimale dhe pozicionimin e përmbajtjes në qendër */
+.loans-page .container,
+.loans-admin .container {
+    width: 92%;
+    max-width: 1200px;
+    margin: 35px auto;
+}
+
+/* Rregullon trashësinë dhe hapësirën e titujve në faqet e huazimeve */
+.loans-page h1,
+.loans-page h2,
+.loans-admin h1 {
+    font-weight: 500;
+    margin: 0 0 6px;
+}
+
+/* Përdor ngjyrën dytësore për përshkrimet dhe detajet */
+.titulli p,
+.pershkrimi,
+.detajet {
+    color: var(--muted);
+}
+
+/* Organizohen kartat në rrjetë dhe përshtaten sipas madhësisë së ekranit */
+.lista {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 22px;
+    margin-top: 25px;
+}
+
+/* Përcakton pamjen e përbashkët të kartave, hapësirave bosh dhe tabelës */
+.karta,
+.bosh,
+.tabela {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    box-shadow: 0 12px 35px rgba(20,31,45,.06);
+}
+
+/* Shton hapësirë të brendshme në karta dhe në elementet bosh */
+.karta,
+.bosh {
+    padding: 24px;
+}
+
+/* Vendos përmbajtjen e elementit bosh në qendër */
+.bosh {
+    text-align: center;
+}
+
+/* Përcakton madhësinë e ikonave dhe hapësirën e detajeve */
+.ikona {
+    font-size: 28px;
+}
+
+/* Rregullon madhësinë dhe hapësirën poshtë tekstit të detajeve */
+.detajet {
+    font-size: 14px;
+    margin-bottom: 14px;
+}
+
+/* Lejon që tabela të ketë lëvizje horizontale kur nuk ka hapësirë të mjaftueshme */
+.tabela {
+    overflow-x: auto;
+}
+
+/* Përcakton gjerësinë e tabelës dhe bashkon kufijtë e qelizave */
+.loans-admin table {
+    width: 100%;
+    min-width: 900px;
+    border-collapse: collapse;
+}
+
+/* Rregullon hapësirën e brendshme, pozicionimin e tekstit dhe vijat ndarëse të tabelës */
+.loans-admin th,
+.loans-admin td {
+    padding: 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+}
+
+/* Vendos sfondin e errët dhe tekstin e artë në titujt e kolonave */
+.loans-admin th {
+    background: var(--navy);
+    color: var(--sand);
+}
+
+/* Krijon pamjen e përgjithshme të etiketave të statusit */
+.statusi {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: 12px;
+}
+
+/* Përcakton ngjyrat për statusin e rezervimit */
+.status-rezervuar,
+.rezervuar {
+    background: #e3f3f2;
+    color: #116a6e;
+}
+
+/* Përcakton ngjyrat për statusin e librit të huazuar */
+.status-huazuar,
+.huazuar {
+    background: #f6ecd0;
+    color: #7a5b12;
+}
+
+/* Përcakton ngjyrat për statusin e kërkesës për kthim */
+.status-kerkese_kthimi,
+.kerkese_kthimi {
+    background: #ece7f3;
+    color: #5c4b70;
+}
+
+/* Përcakton ngjyrat për statusin e librit të kthyer */
+.status-kthyer,
+.kthyer {
+    background: #e2efe5;
+    color: #2f6141;
+}
+
+/* Rregullon hapësirën dhe qoshet e mesazheve që shfaqen në faqe */
+.mesazhi {
+    padding: 14px 18px;
+    border-radius: 4px;
+    margin: 18px 0;
+}
+
+/* Përcakton pamjen e mesazhit kur veprimi përfundon me sukses */
+.sukses {
+    background: #e2efe5;
+    color: #2f6141;
+}
+
+/* Përcakton pamjen e mesazhit kur ndodh një gabim */
+.gabim {
+    background: #fff0ee;
+    color: #9c3933;
+}
+
+/* Përcakton pamjen e përbashkët të butonave të kthimit dhe panelit */
+.butoni-kthimit,
+.loans-admin .btn,
+.butoni-panelit {
+    display: inline-block;
+    border: 0;
+    border-radius: 3px;
+    padding: 12px 18px;
+    background: var(--teal);
+    color: #102331;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+/* Bën që butoni i kthimit të zërë të gjithë gjerësinë e hapësirës */
+.butoni-kthimit {
+    width: 100%;
+}
+
+/* Ndryshon pamjen e butonave të çaktivizuar dhe ndalon paraqitjen e kursorit si klikues */
+.loans-page button:disabled {
+    background: #e5e7eb !important;
+    color: #666 !important;
+    cursor: not-allowed;
+    transform: none !important;
+}
+
+/* Qendërzon tekstin në footer dhe përcakton ngjyrën, hapësirën dhe madhësinë e tij */
+.loans-page footer {
+    text-align: center;
+    color: #c7cbd0;
+    padding: 28px;
+    font-size: 13px;
+}
+
+/* Përshtat mënyrën e shfaqjes së fotografive të kopertinave pa i deformuar */
+.cover img,
+.libri img {
+    object-fit: contain;
+}
