@@ -1,133 +1,159 @@
 /* =========================================
    BIBLIOTEKA IME — STYLE.CSS
    Dizajn modern: Navy, Gold & Clean White
-   I pershtatur per desktop, tablet dhe telefon.
+   I përshtatur për desktop, tablet dhe telefon.
+========================================= */
+
+/* =========================================
+   VARIABLAT GLOBALE
+   Këtu ruhen ngjyrat, hijet dhe vlerat
+   që përdoren në pjesë të ndryshme të faqes.
 ========================================= */
 
 :root {
-    --navy: #102442;
-    --navy-2: #173f70;
-    --blue: #28649b;
-    --blue-soft: #eaf2fb;
-    --gold: #d8b66a;
-    --gold-light: #f0d58b;
-    --white: #ffffff;
-    --background: #f4f6fa;
-    --surface: #ffffff;
-    --text: #1d2939;
-    --muted: #667085;
-    --border: #e1e7ef;
-    --success: #16845b;
-    --danger: #c83e4d;
-    --shadow-sm: 0 4px 14px rgba(16, 36, 66, .07);
-    --shadow: 0 12px 32px rgba(16, 36, 66, .10);
-    --shadow-lg: 0 20px 55px rgba(16, 36, 66, .16);
-    --radius: 16px;
-    --transition: .25s ease;
+    --navy: #102442; /* Ngjyra kryesore blu e errët */
+    --navy-2: #173f70; /* Nuancë tjetër e ngjyrës blu */
+    --blue: #28649b; /* Ngjyra blu për lidhje dhe elemente */
+    --blue-soft: #eaf2fb; /* Ngjyrë blu shumë e lehtë */
+    --gold: #d8b66a; /* Ngjyra e artë */
+    --gold-light: #f0d58b; /* Ngjyrë e artë më e çelët */
+    --white: #ffffff; /* Ngjyra e bardhë */
+    --background: #f4f6fa; /* Ngjyra e sfondit të faqes */
+    --surface: #ffffff; /* Ngjyra e sipërfaqes së kartelave */
+    --text: #1d2939; /* Ngjyra kryesore e tekstit */
+    --muted: #667085; /* Ngjyra për tekstet dytësore */
+    --border: #e1e7ef; /* Ngjyra e vijave kufizuese */
+    --success: #16845b; /* Ngjyra për mesazhe suksesi */
+    --danger: #c83e4d; /* Ngjyra për gabime */
+    --shadow-sm: 0 4px 14px rgba(16, 36, 66, .07); /* Hije e lehtë */
+    --shadow: 0 12px 32px rgba(16, 36, 66, .10); /* Hije mesatare */
+    --shadow-lg: 0 20px 55px rgba(16, 36, 66, .16); /* Hije më e madhe */
+    --radius: 16px; /* Rrumbullakimi standard i këndeve */
+    --transition: .25s ease; /* Kohëzgjatja e animacioneve */
 }
 
+/* Heq hapësirat standarde të shfletuesit
+   dhe përdor box-sizing për matje më të lehtë. */
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
 
+/* Aktivizon lëvizjen e butë gjatë kalimit te një seksion. */
 html {
     scroll-behavior: smooth;
 }
 
+/* Dizajni bazë i të gjithë dokumentit. */
 body {
-    min-height: 100vh;
-    font-family: "Segoe UI", Arial, sans-serif;
-    background: var(--background);
-    color: var(--text);
-    line-height: 1.65;
+    min-height: 100vh; /* Faqja zë të paktën lartësinë e ekranit */
+    font-family: "Segoe UI", Arial, sans-serif; /* Fonti i tekstit */
+    background: var(--background); /* Sfondi i faqes */
+    color: var(--text); /* Ngjyra e tekstit */
+    line-height: 1.65; /* Hapësira ndërmjet rreshtave */
 }
 
+/* Përshtat madhësinë e fotografive me hapësirën e tyre. */
 img {
     max-width: 100%;
     height: auto;
 }
 
+/* Dizajni bazë i lidhjeve. */
 a {
     color: var(--blue);
     transition: color var(--transition);
 }
 
+/* Ndryshon ngjyrën e lidhjes kur vendoset kursori mbi të. */
 a:hover {
     color: var(--navy);
 }
 
+/* Përdor të njëjtin font për elementet e formularëve. */
 button, input, select, textarea {
     font: inherit;
 }
 
-/* HEADER / NAVIGATION */
+/* =========================================
+   HEADER / NAVIGATION
+   Pjesa e sipërme e faqes dhe menyja e navigimit.
+========================================= */
 
 .topbar,
 .site-header {
-    width: 100%;
-    min-height: 78px;
-    padding: 14px 6%;
-    background: linear-gradient(115deg, #0b1d35, var(--navy-2));
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 22px;
-    box-shadow: 0 5px 20px rgba(4, 18, 36, .18);
+    width: 100%; /* Zë gjithë gjerësinë e faqes */
+    min-height: 78px; /* Lartësia minimale e header-it */
+    padding: 14px 6%; /* Hapësira e brendshme */
+    background: linear-gradient(115deg, #0b1d35, var(--navy-2)); /* Sfond me gradient */
+    display: flex; /* Aktivizon Flexbox */
+    justify-content: space-between; /* Ndan logon dhe menynë */
+    align-items: center; /* I rreshton elementet në qendër */
+    gap: 22px; /* Hapësira ndërmjet elementeve */
+    box-shadow: 0 5px 20px rgba(4, 18, 36, .18); /* Hija e header-it */
     position: relative;
-    z-index: 10;
+    z-index: 10; /* E vendos header-in mbi elementet e tjera */
 }
 
+/* Dizajni i emrit ose logos së bibliotekës. */
 .brand,
 .logo-link {
     color: var(--gold);
-    text-decoration: none;
+    text-decoration: none; /* Heq nënvizimin */
     font-size: 24px;
-    font-weight: 800;
-    letter-spacing: .4px;
-    white-space: nowrap;
+    font-weight: 800; /* Tekst i trashë */
+    letter-spacing: .4px; /* Hapësira ndërmjet shkronjave */
+    white-space: nowrap; /* Pengon ndarjen e tekstit në rreshta */
 }
 
+/* Ndryshon ngjyrën e logos kur vendoset kursori mbi të. */
 .brand:hover,
 .logo-link:hover {
     color: var(--gold-light);
 }
 
+/* Organizimi i lidhjeve të navigimit. */
 .topbar nav,
 .site-header nav {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    flex-wrap: wrap; /* Kalon në rresht tjetër kur mungon hapësira */
     gap: 7px;
 }
 
+/* Dizajni i lidhjeve në menynë kryesore. */
 .topbar nav a,
 .site-header nav a {
     color: #f5f7fb;
     text-decoration: none;
     padding: 10px 15px;
-    border-radius: 999px;
+    border-radius: 999px; /* Kënde plotësisht të rrumbullakosura */
     font-size: 14px;
     font-weight: 650;
     transition: background var(--transition), color var(--transition), transform var(--transition);
 }
 
+/* Efekti vizual kur vendoset kursori mbi lidhjet e menusë. */
 .topbar nav a:hover,
 .site-header nav a:hover {
     color: var(--gold-light);
     background: rgba(255, 255, 255, .12);
-    transform: translateY(-1px);
+    transform: translateY(-1px); /* E lëviz pak lart lidhjen */
 }
 
+/* Madhësia dhe përshtatja e logos fotografike. */
 .site-logo {
     width: 48px;
     height: 48px;
-    object-fit: contain;
+    object-fit: contain; /* Ruhet proporcioni i logos */
     border-radius: 50%;
 }
 
-/* BUTTONS */
+/* =========================================
+   BUTTONS
+   Dizajni i përgjithshëm i butonave.
+========================================= */
 
 .btn,
 .button,
@@ -144,10 +170,11 @@ button {
     text-decoration: none;
     font-size: 15px;
     font-weight: 750;
-    cursor: pointer;
+    cursor: pointer; /* Tregon se elementi mund të klikohet */
     transition: transform var(--transition), box-shadow var(--transition), background var(--transition);
 }
 
+/* Efekti kur vendoset kursori mbi buton. */
 .btn:hover,
 .button:hover,
 button:hover {
@@ -157,12 +184,14 @@ button:hover {
     box-shadow: 0 7px 18px rgba(216, 182, 106, .28);
 }
 
+/* Efekti kur butoni shtypet. */
 .btn:active,
 .button:active,
 button:active {
     transform: translateY(0) scale(.98);
 }
 
+/* Tregon vizualisht elementin që është zgjedhur me tastierë. */
 .btn:focus-visible,
 .button:focus-visible,
 button:focus-visible,
@@ -174,8 +203,12 @@ textarea:focus-visible {
     outline-offset: 3px;
 }
 
-/* LOGIN & REGISTER */
+/* =========================================
+   LOGIN & REGISTER
+   Dizajni i faqeve për kyçje dhe regjistrim.
+========================================= */
 
+/* Sfondi dhe pozicionimi i formularit të kyçjes/regjistrimit. */
 .auth-container {
     min-height: calc(100vh - 150px);
     padding: 55px 20px;
@@ -184,38 +217,42 @@ textarea:focus-visible {
     align-items: center;
     background:
         linear-gradient(rgba(8, 25, 48, .78), rgba(8, 25, 48, .78)),
-        url("images/biblioteka.jpg");
-    background-size: cover;
-    background-position: center;
-    background-attachment: fixed;
+        url("images/biblioteka.jpg"); /* Fotografia e sfondit */
+    background-size: cover; /* Fotografia mbulon gjithë hapësirën */
+    background-position: center; /* Fotografia vendoset në qendër */
+    background-attachment: fixed; /* Sfondi qëndron fiks gjatë lëvizjes */
 }
 
+/* Kutia ku vendoset formulari i kyçjes ose regjistrimit. */
 .auth-card {
     width: 100%;
     max-width: 470px;
     padding: 38px;
     background: rgba(255, 255, 255, .98);
     border: 1px solid rgba(255, 255, 255, .65);
-    border-top: 5px solid var(--gold);
+    border-top: 5px solid var(--gold); /* Vijë e artë në pjesën e sipërme */
     border-radius: 20px;
     box-shadow: var(--shadow-lg);
-    animation: appear .45s ease both;
+    animation: appear .45s ease both; /* Animacioni i shfaqjes */
 }
 
+/* Titulli i formularit. */
 .auth-card h1 {
     color: var(--navy);
     text-align: center;
-    font-size: clamp(25px, 4vw, 31px);
+    font-size: clamp(25px, 4vw, 31px); /* Madhësia përshtatet me ekranin */
     line-height: 1.25;
     margin-bottom: 8px;
 }
 
+/* Përshkrimi poshtë titullit. */
 .auth-card > p {
     text-align: center;
     color: var(--muted);
     margin-bottom: 25px;
 }
 
+/* Etiketat e fushave të formularit. */
 .auth-card label {
     display: block;
     margin: 15px 0 7px;
@@ -224,6 +261,7 @@ textarea:focus-visible {
     font-size: 14px;
 }
 
+/* Fushat input dhe select brenda formularit. */
 .auth-card input,
 .auth-card select {
     width: 100%;
@@ -238,6 +276,7 @@ textarea:focus-visible {
     transition: border var(--transition), box-shadow var(--transition), background var(--transition);
 }
 
+/* Ndryshon pamjen e fushës kur përdoruesi e zgjedh. */
 .auth-card input:focus,
 .auth-card select:focus {
     border-color: var(--blue);
@@ -245,10 +284,12 @@ textarea:focus-visible {
     box-shadow: 0 0 0 4px rgba(40, 100, 155, .11);
 }
 
+/* Ngjyra e tekstit udhëzues brenda fushës input. */
 .auth-card input::placeholder {
     color: #98a2b3;
 }
 
+/* Butonat brenda formularit. */
 .auth-card button,
 .auth-card .btn {
     width: 100%;
@@ -258,6 +299,7 @@ textarea:focus-visible {
     font-size: 16px;
 }
 
+/* Teksti që ofron lidhje për kalimin te faqja tjetër. */
 .auth-link {
     margin-top: 22px !important;
     margin-bottom: 0 !important;
@@ -265,19 +307,25 @@ textarea:focus-visible {
     color: var(--muted);
 }
 
+/* Dizajni i lidhjes brenda tekstit. */
 .auth-link a {
     color: var(--blue);
     font-weight: 800;
     text-decoration: none;
 }
 
+/* Efekti kur vendoset kursori mbi lidhje. */
 .auth-link a:hover {
     color: var(--navy);
     text-decoration: underline;
 }
 
-/* ALERTS / MESSAGES */
+/* =========================================
+   ALERTS / MESSAGES
+   Mesazhet që shfaqen pas veprimeve të përdoruesit.
+========================================= */
 
+/* Dizajni i përgjithshëm i mesazheve. */
 .message,
 .notice {
     padding: 12px 15px;
@@ -287,6 +335,7 @@ textarea:focus-visible {
     font-weight: 600;
 }
 
+/* Pamja e mesazheve të suksesit. */
 .message.success,
 .notice.success {
     background: #e9f8f0;
@@ -294,6 +343,7 @@ textarea:focus-visible {
     border: 1px solid #b9e6ce;
 }
 
+/* Pamja e mesazheve të gabimit ose rrezikut. */
 .message.error,
 .message.danger,
 .notice.error,
@@ -303,16 +353,21 @@ textarea:focus-visible {
     border: 1px solid #f1c3c8;
 }
 
-/* MAIN CONTENT */
+/* =========================================
+   MAIN CONTENT
+   Përmbajtja kryesore e faqeve.
+========================================= */
 
+/* Përcakton gjerësinë dhe pozicionimin e përmbajtjes. */
 .container {
     width: min(90%, 1250px);
-    margin: 38px auto;
+    margin: 38px auto; /* Qendërzon përmbajtjen horizontalisht */
 }
 
+/* Seksioni kryesor prezantues i faqes. */
 .hero {
     position: relative;
-    overflow: hidden;
+    overflow: hidden; /* Fsheh elementet që dalin jashtë kufijve */
     padding: clamp(28px, 5vw, 50px);
     border-radius: 20px;
     background: linear-gradient(120deg, var(--navy), var(--blue));
@@ -320,6 +375,7 @@ textarea:focus-visible {
     box-shadow: var(--shadow);
 }
 
+/* Element dekorues rrethor në sfondin e seksionit hero. */
 .hero::after {
     content: "";
     position: absolute;
@@ -330,9 +386,10 @@ textarea:focus-visible {
     border: 1px solid rgba(240, 213, 139, .28);
     border-radius: 50%;
     box-shadow: 0 0 0 25px rgba(240, 213, 139, .05), 0 0 0 55px rgba(240, 213, 139, .04);
-    pointer-events: none;
+    pointer-events: none; /* Nuk pengon klikimin e elementeve */
 }
 
+/* Titulli brenda seksionit hero. */
 .hero h1 {
     position: relative;
     z-index: 1;
@@ -341,6 +398,7 @@ textarea:focus-visible {
     margin-bottom: 10px;
 }
 
+/* Përshkrimi brenda seksionit hero. */
 .hero p {
     position: relative;
     z-index: 1;
@@ -348,8 +406,12 @@ textarea:focus-visible {
     color: #e5edf7;
 }
 
-/* CARDS */
+/* =========================================
+   CARDS
+   Kartelat për paraqitjen e informacioneve.
+========================================= */
 
+/* Organizimi automatik i kartelave në rrjetë. */
 .cards {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -357,6 +419,7 @@ textarea:focus-visible {
     margin: 30px 0;
 }
 
+/* Dizajni i secilës kartelë. */
 .card {
     padding: 25px;
     background: var(--surface);
@@ -366,30 +429,38 @@ textarea:focus-visible {
     transition: transform var(--transition), box-shadow var(--transition), border-color var(--transition);
 }
 
+/* Efekti kur vendoset kursori mbi kartelë. */
 .card:hover {
     transform: translateY(-4px);
     border-color: rgba(216, 182, 106, .85);
     box-shadow: var(--shadow);
 }
 
+/* Titujt brenda kartelave. */
 .card h2,
 .card h3 {
     color: var(--navy);
     margin-bottom: 10px;
 }
 
+/* Paragrafët brenda kartelave. */
 .card p {
     color: var(--muted);
 }
 
+/* Teksti i madh për paraqitjen e numrave ose statistikave. */
 .big {
     font-size: 32px;
     font-weight: 850;
     color: var(--blue);
 }
 
-/* TABLES */
+/* =========================================
+   TABLES
+   Dizajni i tabelave për paraqitjen e të dhënave.
+========================================= */
 
+/* Mbështjell tabela në mënyrë që të mund të lëvizet horizontalisht. */
 .table-wrap {
     width: 100%;
     overflow-x: auto;
@@ -400,12 +471,14 @@ textarea:focus-visible {
     margin: 25px 0;
 }
 
+/* Dizajni bazë i tabelës. */
 table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: collapse; /* Bashkon vijat e tabelës */
     min-width: 650px;
 }
 
+/* Titujt e kolonave të tabelës. */
 th {
     background: var(--navy);
     color: var(--gold-light);
@@ -415,28 +488,36 @@ th {
     white-space: nowrap;
 }
 
+/* Qelizat ku paraqiten të dhënat. */
 td {
     padding: 14px 15px;
     border-bottom: 1px solid var(--border);
     vertical-align: middle;
 }
 
+/* Heq vijën poshtë rreshtit të fundit të tabelës. */
 tbody tr:last-child td {
     border-bottom: 0;
 }
 
+/* Ndryshon sfondin e rreshtit kur vendoset kursori mbi të. */
 tbody tr:hover td {
     background: #f6f9fd;
 }
 
-/* FORMS */
+/* =========================================
+   FORMS
+   Dizajni i formularëve të tjerë të sistemit.
+========================================= */
 
+/* Organizimi i fushave në dy kolona. */
 .form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
 }
 
+/* Etiketat e fushave të formularit. */
 .form-grid label {
     display: block;
     font-weight: 700;
@@ -444,6 +525,7 @@ tbody tr:hover td {
     margin-bottom: 7px;
 }
 
+/* Dizajni i input, select dhe textarea. */
 .form-grid input,
 .form-grid select,
 .form-grid textarea {
@@ -459,11 +541,13 @@ tbody tr:hover td {
     transition: border var(--transition), box-shadow var(--transition);
 }
 
+/* Përcakton lartësinë minimale të fushës për tekst të gjatë. */
 .form-grid textarea {
     min-height: 120px;
-    resize: vertical;
+    resize: vertical; /* Lejon ndryshimin e lartësisë vertikalisht */
 }
 
+/* Efekti kur përdoruesi zgjedh një fushë të formularit. */
 .form-grid input:focus,
 .form-grid select:focus,
 .form-grid textarea:focus {
@@ -471,8 +555,12 @@ tbody tr:hover td {
     box-shadow: 0 0 0 3px rgba(40, 100, 155, .11);
 }
 
-/* BADGES */
+/* =========================================
+   BADGES
+   Etiketa të vogla për statuset dhe rolet.
+========================================= */
 
+/* Dizajni i përgjithshëm i etiketave. */
 .badge {
     display: inline-block;
     padding: 5px 12px;
@@ -482,33 +570,42 @@ tbody tr:hover td {
     letter-spacing: .2px;
 }
 
+/* Etiketa për status pozitiv ose sukses. */
 .badge.success {
     color: #126b49;
     background: #e9f8f0;
 }
 
+/* Etiketa për status negativ ose gabim. */
 .badge.danger {
     color: #a52d3a;
     background: #fff0f1;
 }
 
+/* Etiketa që identifikon administratorin. */
 .badge.admin {
     color: #76530a;
     background: #fff2c9;
 }
 
+/* Etiketa që identifikon punëtorin. */
 .badge.worker {
     color: #17569a;
     background: #e5f1ff;
 }
 
+/* Etiketa që identifikon nxënësin ose studentin. */
 .badge.student {
     color: #14734d;
     background: #e7f7ef;
 }
 
-/* ABOUT */
+/* =========================================
+   ABOUT
+   Seksioni me informacione rreth bibliotekës.
+========================================= */
 
+/* Kutia kryesore e seksionit About. */
 .about {
     padding: 32px;
     margin: 30px 0;
@@ -518,13 +615,18 @@ tbody tr:hover td {
     box-shadow: var(--shadow-sm);
 }
 
+/* Titulli i seksionit About. */
 .about h2 {
     color: var(--navy);
     margin-bottom: 12px;
 }
 
-/* FOOTER */
+/* =========================================
+   FOOTER
+   Pjesa e fundit e faqes.
+========================================= */
 
+/* Dizajni i footer-it. */
 footer {
     width: 100%;
     margin-top: 50px;
@@ -534,47 +636,61 @@ footer {
     color: #f5f7fb;
 }
 
+/* Heq hapësirën e jashtme të paragrafëve në footer. */
 footer p {
     margin: 0;
 }
 
-/* ANIMATION */
+/* =========================================
+   ANIMATION
+   Animacioni që përdoret gjatë shfaqjes së elementeve.
+========================================= */
 
+/* Përcakton animacionin me emrin appear. */
 @keyframes appear {
     from {
-        opacity: 0;
-        transform: translateY(14px);
+        opacity: 0; /* Elementi fillon i padukshëm */
+        transform: translateY(14px); /* Fillon pak më poshtë */
     }
     to {
-        opacity: 1;
-        transform: translateY(0);
+        opacity: 1; /* Elementi bëhet plotësisht i dukshëm */
+        transform: translateY(0); /* Kthehet në pozitën fillestare */
     }
 }
 
-/* RESPONSIVE */
+/* =========================================
+   RESPONSIVE
+   Përshtatja e dizajnit për madhësi të ndryshme ekranesh.
+========================================= */
 
+/* Rregullat për ekranet me gjerësi deri në 850px. */
 @media (max-width: 850px) {
     .topbar,
     .site-header {
         padding: 14px 4%;
     }
 
+    /* Zvogëlon hapësirën ndërmjet lidhjeve të menusë. */
     .topbar nav,
     .site-header nav {
         gap: 4px;
     }
 
+    /* Zvogëlon hapësirën e brendshme të lidhjeve. */
     .topbar nav a,
     .site-header nav a {
         padding: 9px 11px;
     }
 
+    /* Përshtat gjerësinë e përmbajtjes. */
     .container {
         width: 94%;
     }
 }
 
+/* Rregullat për telefonat me gjerësi deri në 700px. */
 @media (max-width: 700px) {
+    /* Vendos logon dhe menynë njëra poshtë tjetrës. */
     .topbar,
     .site-header {
         flex-direction: column;
@@ -582,49 +698,59 @@ footer p {
         gap: 12px;
     }
 
+    /* Qendërzon lidhjet e navigimit. */
     .topbar nav,
     .site-header nav {
         justify-content: center;
     }
 
+    /* Zvogëlon madhësinë e logos tekstuale. */
     .brand,
     .logo-link {
         font-size: 21px;
     }
 
+    /* Përshtat sfondin e formularit në telefon. */
     .auth-container {
         min-height: calc(100vh - 120px);
         padding: 30px 15px;
         background-attachment: scroll;
     }
 
+    /* Zvogëlon hapësirën e brendshme të formularit. */
     .auth-card {
         padding: 27px 21px;
     }
 
+    /* Përshtat madhësinë dhe pozicionimin e përmbajtjes. */
     .container {
         width: 94%;
         margin: 22px auto;
     }
 
+    /* Përshtat hapësirën e seksionit hero. */
     .hero {
         padding: 27px 23px;
     }
 
+    /* Vendos fushat e formularit në një kolonë. */
     .form-grid {
         grid-template-columns: 1fr;
     }
 
+    /* Vendos kartelat njëra poshtë tjetrës. */
     .cards {
         grid-template-columns: 1fr;
         gap: 16px;
     }
 
+    /* Zvogëlon hapësirën e seksionit About. */
     .about {
         padding: 23px;
     }
 }
 
+/* Respekton preferencën e përdoruesve që duan më pak animacione. */
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -636,14 +762,19 @@ footer p {
     }
 }
 
-/* HEADER - PERMIRESIMI FINAL */
+/* =========================================
+   HEADER - PERMIRESIMI FINAL
+   Rregullime shtesë për header-in kryesor.
+========================================= */
 
+/* Përshtat header-in që ka klasën topbar. */
 header.topbar {
     min-height: 85px;
     padding: 12px 6%;
-    border-bottom: 3px solid var(--gold);
+    border-bottom: 3px solid var(--gold); /* Vijë e artë poshtë header-it */
 }
 
+/* Organizimi i logos dhe emrit të bibliotekës. */
 header.topbar .brand {
     display: flex;
     align-items: center;
@@ -651,28 +782,38 @@ header.topbar .brand {
     font-size: 26px;
 }
 
+/* Madhësia e logos fotografike në header. */
 header.topbar .site-logo {
     width: 55px;
     height: 55px;
     object-fit: contain;
 }
 
+/* Përmirëson madhësinë dhe hapësirën e lidhjeve në menu. */
 header.topbar nav a {
     font-size: 15px;
     padding: 11px 20px;
 }
 
+/* I jep lidhjes së fundit në menu pamjen e një butoni. */
 header.topbar nav a:last-child {
     background: var(--gold);
     color: var(--navy);
     font-weight: 800;
 }
 
+/* Efekti kur vendoset kursori mbi lidhjen e fundit. */
 header.topbar nav a:last-child:hover {
     background: var(--gold-light);
     transform: translateY(-2px);
 }
-/* Butoni Krijo Llogari */
+
+/* =========================================
+   BUTONI KRIJO LLOGARI
+   Dizajni i lidhjeve brenda seksionit hero.
+========================================= */
+
+/* Përzgjedh lidhjet që nuk kanë klasën btn ose button. */
 .hero a:not(.btn):not(.button) {
     display: inline-flex;
     align-items: center;
@@ -689,6 +830,7 @@ header.topbar nav a:last-child:hover {
     transition: .3s;
 }
 
+/* Efekti vizual kur vendoset kursori mbi lidhjen në hero. */
 .hero a:not(.btn):not(.button):hover {
     background: #f0d58b;
     color: #102442;
