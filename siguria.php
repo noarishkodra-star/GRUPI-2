@@ -1,45 +1,74 @@
-<?php // fillon PHP
-// Funksione të përbashkëta sigurie
-if (session_status() === PHP_SESSION_NONE) session_start(); // nis sesionin nëse s'është nisur
+<?php // Hap bllokun e kodit PHP
 
-// Krijon (një herë) dhe kthen token-in CSRF të sesionit
-function csrf_token(): string { // funksioni csrf_token
-    if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32)); // nëse s’ka token, krijo një të rastësishëm
-    return $_SESSION['csrf_token']; // kthe token-in
-} // mbyll funksionin
+// Funksione të përbashkëta që përdoren për sigurinë e sistemit.
 
-// Fusha e fshehur që shtohet në çdo formular POST
-function csrf_fusha(): string { // funksioni csrf_fusha
-    return '<input type="hidden" name="csrf_token" value="' . csrf_token() . '">'; // HTML-ja e fushës me token-in brenda
-} // mbyll funksionin
+// Kontrollon nëse sesioni është aktiv; nëse jo, e nis atë.
+if (session_status() === PHP_SESSION_NONE) session_start();
 
-// Ndalon kërkesat POST që s'vijnë nga formularët e faqes
-function csrf_kontrollo(): void { // funksioni csrf_kontrollo
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST') return; // GET nuk kontrollohet
-    $t = $_POST['csrf_token'] ?? ''; // token-i që erdhi me formularin
-    if (!is_string($t) || !hash_equals(csrf_token(), $t)) { // refuzo nëse mungon ose s’përputhet
-        http_response_code(403); // kodi 403: e ndaluar
-        exit('Kërkesa nuk është e vlefshme. Rifresko faqen.'); // shfaq arsyen dhe ndalo
-    } // mbyll kushtin
-} // mbyll funksionin
+// Krijon dhe kthen token-in CSRF, i cili përdoret për të mbrojtur formularët nga kërkesat e paautorizuara.
+function csrf_token(): string {
+    // Kontrollon nëse token-i ekziston në sesion; nëse mungon, krijon një token të ri rastësor.
+    if (empty($_SESSION['csrf_token'])) $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 
-// Lexon rolin aktual nga databaza (jo nga sesioni, që mund të jetë i vjetër)
-function roli_aktual(mysqli $conn): string { // funksioni roli_aktual
-    $id = (int)($_SESSION['user_id'] ?? 0); // ID e përdoruesit të kyçur, ose 0
-    $q = $conn->prepare('SELECT roli FROM users WHERE id = ?'); // kërko rolin sipas ID-së
-    $q->bind_param('i', $id); // lidh ID-në si numër
-    $q->execute(); // ekzekuto kërkesën
-    $r = $q->get_result()->fetch_assoc(); // merr rreshtin
-    $q->close(); // mbyll kërkesën
-    return strtolower(trim($r['roli'] ?? '')); // kthe rolin me shkronja të vogla
-} // mbyll funksionin
+    // Kthen token-in CSRF që ruhet në sesion.
+    return $_SESSION['csrf_token'];
+} // Përfundon funksionin csrf_token.
 
-// Krijon tabelën e vlerësimeve nëse mungon (nuk prek tabelat ekzistuese)
-function tabela_vleresimeve(mysqli $conn): void { // merr lidhjen me databazën
+// Krijon një fushë të fshehur HTML që vendoset brenda formularëve POST për të dërguar token-in CSRF.
+function csrf_fusha(): string {
+    // Kthen kodin HTML të fushës së fshehur me token-in përkatës.
+    return '<input type="hidden" name="csrf_token" value="' . csrf_token() . '">';
+} // Përfundon funksionin csrf_fusha.
+
+// Kontrollon nëse kërkesa POST ka një token CSRF të vlefshëm.
+function csrf_kontrollo(): void {
+    // Nëse kërkesa nuk është POST, funksioni përfundon pa bërë kontroll.
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') return;
+
+    // Merr token-in CSRF që është dërguar nga formulari; nëse mungon, vendos vlerë të zbrazët.
+    $t = $_POST['csrf_token'] ?? '';
+
+    // Kontrollon nëse token-i është tekst dhe nëse përputhet me token-in e ruajtur në sesion.
+    if (!is_string($t) || !hash_equals(csrf_token(), $t)) {
+        // Vendos kodin HTTP 403, që tregon se kërkesa nuk lejohet.
+        http_response_code(403);
+
+        // Shfaq mesazhin e gabimit dhe ndalon ekzekutimin e mëtejshëm të programit.
+        exit('Kërkesa nuk është e vlefshme. Rifresko faqen.');
+    } // Përfundon kontrollin e vlefshmërisë së token-it.
+} // Përfundon funksionin csrf_kontrollo.
+
+// Merr rolin e përdoruesit nga databaza për të siguruar që përdoret roli aktual dhe jo një vlerë e vjetër nga sesioni.
+function roli_aktual(mysqli $conn): string {
+    // Merr ID-në e përdoruesit të kyçur nga sesioni; nëse nuk ekziston, përdor vlerën 0.
+    $id = (int)($_SESSION['user_id'] ?? 0);
+
+    // Përgatit një kërkesë SQL që merr rolin e përdoruesit sipas ID-së së tij.
+    $q = $conn->prepare('SELECT roli FROM users WHERE id = ?');
+
+    // Lidh ID-në me parametrin e kërkesës SQL si numër i plotë.
+    $q->bind_param('i', $id);
+
+    // Ekzekuton kërkesën SQL në databazë.
+    $q->execute();
+
+    // Merr të dhënat e përdoruesit nga rezultati i kërkesës në formë asociative.
+    $r = $q->get_result()->fetch_assoc();
+
+    // Mbyll kërkesën e përgatitur pasi përfundon përdorimi i saj.
+    $q->close();
+
+    // Kthen rolin pa hapësira të panevojshme dhe me shkronja të vogla.
+    return strtolower(trim($r['roli'] ?? ''));
+} // Përfundon funksionin roli_aktual.
+
+// Krijon tabelën e vlerësimeve vetëm nëse ajo nuk ekziston paraprakisht në databazë.
+function tabela_vleresimeve(mysqli $conn): void {
+    // Ekzekuton komandën SQL për krijimin e tabelës së vlerësimeve.
     $conn->query("CREATE TABLE IF NOT EXISTS vleresimet (
-        huazimi_id INT PRIMARY KEY,
-        user_id INT NOT NULL,
-        book_id INT NOT NULL,
-        yje TINYINT NOT NULL
+        huazimi_id INT PRIMARY KEY, // ID e huazimit, e cila shërben si çelës primar i tabelës.
+        user_id INT NOT NULL,       // ID e përdoruesit që ka dhënë vlerësimin.
+        book_id INT NOT NULL,       // ID e librit për të cilin është dhënë vlerësimi.
+        yje TINYINT NOT NULL        // Numri i yjeve që përfaqëson vlerësimin e librit.
     )");
-} // mbyll funksionin
+} // Përfundon funksionin tabela_vleresimeve.
